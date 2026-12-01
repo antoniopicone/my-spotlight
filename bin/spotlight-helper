@@ -29,6 +29,7 @@ import errno
 import fcntl
 import fnmatch
 import glob
+import grp
 import hashlib
 import ipaddress
 import json
@@ -58,6 +59,10 @@ from gallery_images import fetch as fetch_gallery_image, IMAGE_BYTES
 
 EUID = os.geteuid()
 ACTIVE_PROC = None
+BIN_CTL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "spotlight-ctl")
+CONFIG_DIR_PARTS = [".config", "spotlight"]
+STATE_DIR_PARTS = [".local", "state", "spotlight"]
+CACHE_DIR_PARTS = [".cache", "spotlight"]
 
 # ------------------------------------------------------------------ limits
 SETTINGS_BYTES = 64 * 1024
@@ -247,23 +252,20 @@ HYPR_MODMASK = ((1, "SHIFT"), (4, "CTRL"), (8, "ALT"), (64, "SUPER"))
 BINDINGS_PRINT_BYTES = 64 * 1024
 BINDINGS_PRINT_DEADLINE = 3.0
 BINDINGS_DESC_CHARS = 120
-MARK_START = '-- >>> spotlight setup tour (managed; rerun via "Run Setup Tour") >>>'
-MARK_END = "-- <<< spotlight setup tour <<<"
-DISABLED_PREFIX = "-- spotlight-tour:disabled "
-TOGGLE_CMD = "omarchy-shell shell toggle io.github.maajix.spotlight '{}'"
-# A live line binding the bare Spotlight toggle; group 1 is the chord
-# literal. A bind carrying a query payload is a different shortcut and is
-# left alone.
+BINDINGS_FILE = "hyprland.conf"
+MARK_START = '# >>> spotlight setup tour (managed; rerun via "Run Setup Tour") >>>'
+MARK_END = "# <<< spotlight setup tour <<<"
+DISABLED_PREFIX = "# spotlight-tour:disabled "
+TOGGLE_CMD = "~/.local/bin/spotlight-ctl toggle"
+# A live Hyprland bind/bindd line invoking the bare Spotlight toggle (no query arg).
 TOGGLE_RE = re.compile(
-    r'''^\s*o\.bind\(\s*(?P<chord_quote>["'])(?P<chord>[^"']+)(?P=chord_quote)\s*,.*?'''
-    r'''(?P<command_quote>["'])omarchy-shell shell toggle io\.github\.maajix\.spotlight'''
-    r'''(?:\s+["']?\{\}["']?)?(?P=command_quote)\s*[,)]''')
-UNBIND_RE = re.compile(r'''^\s*hl\.unbind\(\s*["']([^"']+)["']\s*\)''')
+    r'''^\s*bindd?\s*=\s*(?P<mods>[^,]*),\s*(?P<key>[^,]+),\s*(?:[^,]*,\s*)?exec\s*,\s*'''
+    r'''(?:\S*/)?spotlight-ctl\s+toggle\s*$''')
+UNBIND_RE = re.compile(r'''^\s*unbind\s*=\s*(?P<mods>[^,]*),\s*(?P<key>\S+)\s*$''')
 CHORD_MODS = ("SUPER", "CTRL", "ALT", "SHIFT")
 CHORD_ALIASES = {"WIN": "SUPER", "LOGO": "SUPER", "MOD4": "SUPER",
                  "CONTROL": "CTRL", "MOD1": "ALT"}
-# Canonical chord as written into bindings.lua: modifiers in CHORD_MODS
-# order, then exactly one key.
+# Canonical chord: modifiers in CHORD_MODS order, then exactly one key.
 CHORD_RE = re.compile(
     r"^(?:SUPER \+ )?(?:CTRL \+ )?(?:ALT \+ )?(?:SHIFT \+ )?"
     r"(?:[A-Z0-9]|SPACE|RETURN|TAB|F(?:[1-9]|1[0-2])|UP|DOWN|LEFT|RIGHT|BACKSPACE|DELETE|PRINT)$")
@@ -406,13 +408,33 @@ class Denied(Exception):
 
 
 # ------------------------------------------------------------ descriptors
+def _is_private_group(gid):
+    """True when `gid` is EUID's own User Private Group (Ubuntu default umask 0002)."""
+    try:
+        pw = pwd.getpwuid(EUID)
+        if gid != pw.pw_gid:
+            return False
+        gr = grp.getgrgid(gid)
+        return all(member == pw.pw_name for member in gr.gr_mem)
+    except KeyError:
+        return False
+
+
+def _has_unsafe_write_bits(st):
+    if st.st_mode & stat.S_IWOTH:
+        return True
+    if (st.st_mode & stat.S_IWGRP) and not _is_private_group(st.st_gid):
+        return True
+    return False
+
+
 def _verify_dir(fd, label, owners=(EUID,)):
     st = os.fstat(fd)
     if not stat.S_ISDIR(st.st_mode):
         raise Denied("%s is not a directory" % label)
     if st.st_uid not in owners:
         raise Denied("%s is not owned by an accepted user" % label)
-    if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+    if _has_unsafe_write_bits(st):
         raise Denied("%s is group- or world-writable" % label)
 
 
@@ -506,7 +528,7 @@ def read_file(dirfd, name, cap, owners=(EUID,)):
             raise Denied("%s is not a regular file" % name)
         if st.st_uid not in owners:
             raise Denied("%s is not owned by an accepted user" % name)
-        if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        if _has_unsafe_write_bits(st):
             raise Denied("%s is group- or world-writable" % name)
         if st.st_size > cap:
             raise Denied("%s is larger than %d bytes" % (name, cap))
@@ -1484,7 +1506,7 @@ def ai_catalogs():
 
 def cmd_read_settings():
     try:
-        fd = walk([".config", "omarchy"])
+        fd = walk(CONFIG_DIR_PARTS)
     except FileNotFoundError:
         emit({"settings": normalize_settings({}), "aiModels": ai_catalogs()})
         return
@@ -1506,23 +1528,23 @@ def cmd_read_settings():
 def cmd_ensure_settings():
     settings = normalize_settings({})
     payload = (json.dumps(settings, indent=2) + "\n").encode("utf-8")
-    fd = walk([".config", "omarchy"], create=True)
+    fd = walk(CONFIG_DIR_PARTS, create=True)
     try:
         write_new(fd, "spotlight.json", payload)
     finally:
         os.close(fd)
-    emit({"path": os.path.join(os.environ["HOME"], ".config", "omarchy", "spotlight.json")})
+    emit({"path": os.path.join(os.environ["HOME"], *CONFIG_DIR_PARTS, "spotlight.json")})
 
 
 def cmd_ensure_data():
-    fd = walk([".local", "state", "omarchy"], create=True)
+    fd = walk(STATE_DIR_PARTS, create=True)
     os.close(fd)
-    emit({"path": os.path.join(os.environ["HOME"], ".local", "state", "omarchy")})
+    emit({"path": os.path.join(os.environ["HOME"], *STATE_DIR_PARTS)})
 
 
 def cmd_reset_usage():
     try:
-        fd = walk([".local", "state", "omarchy"])
+        fd = walk(STATE_DIR_PARTS)
     except FileNotFoundError:
         emit({"reset": True})
         return
@@ -1536,23 +1558,22 @@ def cmd_reset_usage():
 
 
 def cmd_read_hides():
-    """The desktop ids Omarchy keeps out of its own launcher.
-
-    Omarchy's AppLibrary filters these before it hands a list to the menu.
-    When the shell withholds that library, Spotlight builds the list itself
-    and has to apply the same filter, or it shows a page of entries the menu
-    has always hidden.
-    """
-    base = os.environ.get("OMARCHY_PATH", "").strip() or OMARCHY_FALLBACK_PATH
-    fd = system_dir(base.rstrip("/") + "/" + "/".join(HIDES_PARTS))
+    """Optional desktop ids to keep out of Spotlight's app list (~/.config/spotlight/launcher.hides)."""
     try:
-        raw = read_file(fd, HIDES_NAME, HIDES_BYTES, SYSTEM_OWNERS)
+        fd = walk(CONFIG_DIR_PARTS)
+    except FileNotFoundError:
+        emit({"hides": []})
+        return
+    try:
+        raw = read_file(fd, HIDES_NAME, HIDES_BYTES)
     finally:
         os.close(fd)
 
     hides = []
     for line in (raw or b"").decode("utf-8", "replace").splitlines():
         value = line.strip()
+        if not value or value.startswith("#"):
+            continue
         if value.endswith(".desktop"):
             value = value[:-8]
         if HIDES_ID_RE.match(value):
@@ -1563,101 +1584,36 @@ def cmd_read_hides():
 
 
 def cmd_read_menu_commands(argv):
-    # Older QML can still call this helper while an installed update reloads.
-    emit({"commands": _menu_commands(confirmed_installs=argv == ["confirm-install"])})
+    emit({"commands": []})
 
 
 def cmd_open_appearance_menu(argv):
     if len(argv) != 1 or argv[0] not in ("theme", "background", "font"):
         raise Denied("invalid appearance picker")
-    items = _menu_parse_items(_menu_read_default())
-    # Unknown routes also return "ok" and open the root menu.
-    for prefix in ("appearance", "style"):
-        route = prefix + "." + argv[0]
-        if route in items:
-            raw, _ = view_output(["omarchy", "menu", "summon", route], 4096,
-                                 PLUGINS_DEADLINE, "appearance picker unavailable")
-            if raw.strip() != b"ok":
-                raise Denied("appearance picker could not be opened")
-            emit({"opened": True})
-            return
+    ctl = os.path.join(os.path.dirname(os.path.abspath(__file__)), "spotlight-ctl")
+    if argv[0] == "theme":
+        run_bounded([ctl, "theme", "toggle"], 4096, PLUGINS_DEADLINE)
+        emit({"opened": True})
+        return
+    if argv[0] == "background":
+        pics = os.path.join(os.environ.get("HOME", "/"), "Pictures")
+        subprocess.Popen([ctl, "files", pics], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        emit({"opened": True})
+        return
     raise Denied("appearance picker route unavailable")
 
 
 def cmd_read_plugins():
-    raw, _ = view_output(["omarchy-shell", "shell", "listPlugins"],
-                         PLUGINS_BYTES, PLUGINS_DEADLINE, "plugin list unavailable")
-    try:
-        plugins = json.loads(raw)
-    except ValueError:
-        raise Denied("invalid plugin list")
-    if not isinstance(plugins, list):
-        raise Denied("invalid plugin list")
-    rows = []
-    seen = set()
-    panel_config = None
-    for plugin in plugins:
-        if not isinstance(plugin, dict):
-            continue
-        plugin_id = plugin.get("id")
-        kinds = plugin.get("kinds")
-        if not isinstance(plugin_id, str) or not PLUGIN_ID_RE.fullmatch(plugin_id) \
-                or plugin_id in seen or not isinstance(kinds, list):
-            continue
-        # listPlugins cannot distinguish a panel widget from a display-only one.
-        # Add bar-widget-only plugins when the host exposes an openability flag.
-        if not any(kind in kinds for kind in ("panel", "overlay", "menu")):
-            continue
-        enabled = plugin.get("enabled") is True
-        if "bar-widget" in kinds and "bar" not in kinds:
-            # For hybrids, listPlugins.enabled means inBar(), not isEnabled().
-            if panel_config is None:
-                raw, _ = view_output(["omarchy-shell", "shell", "listShellConfig"],
-                                     PLUGINS_BYTES, PLUGINS_DEADLINE,
-                                     "panel configuration unavailable")
-                try:
-                    panel_config = json.loads(raw)
-                except ValueError:
-                    raise Denied("invalid panel configuration")
-                if not isinstance(panel_config, dict):
-                    raise Denied("invalid panel configuration")
-            entries = panel_config.get("plugins", [])
-            entries = entries if isinstance(entries, list) else []
-            disabled = panel_config.get("disabledPlugins", [])
-            disabled = disabled if isinstance(disabled, list) else []
-            bar = panel_config.get("bar", {})
-            bar = bar if isinstance(bar, dict) else {}
-            enabled = plugin_id not in disabled and (
-                plugin.get("firstParty") is True or enabled or bar.get("id") == plugin_id
-                or any(isinstance(entry, dict) and entry.get("id") == plugin_id
-                       for entry in entries))
-        if not enabled:
-            continue
-        name = plugin.get("name")
-        if not isinstance(name, str):
-            name = plugin_id
-        name = " ".join("".join(
-            " " if unicodedata.category(ch) in ("Cc", "Cf") else ch
-            for ch in name[:PLUGIN_NAME_CHARS]).split()) or plugin_id
-        rows.append({"id": plugin_id, "name": name})
-        seen.add(plugin_id)
-        if len(rows) >= PLUGINS_COUNT:
-            break
-    emit({"plugins": rows})
+    emit({"plugins": []})
 
 
 def cmd_summon_plugin(argv):
-    if len(argv) != 1 or not PLUGIN_ID_RE.fullmatch(argv[0]):
-        raise Denied("invalid plugin id")
-    raw, _ = view_output(["omarchy-shell", "shell", "summon", argv[0], "{}"],
-                         4096, PLUGINS_DEADLINE, "plugin launch unavailable")
-    if raw.strip() != b"ok":
-        raise Denied("plugin could not be opened")
-    emit({"opened": True})
+    raise Denied("plugin launch unavailable on standalone shell")
 
 
 def cmd_read_usage():
-    fd = walk([".local", "state", "omarchy"], create=True)
+    fd = walk(STATE_DIR_PARTS, create=True)
     try:
         raw = read_file(fd, "spotlight-usage.json", USAGE_BYTES)
         try:
@@ -1686,7 +1642,7 @@ def cmd_write_usage():
     usage = normalize_usage(parsed)
     payload = json.dumps(usage, separators=(",", ":")).encode("utf-8")
 
-    fd = walk([".local", "state", "omarchy"], create=True)
+    fd = walk(STATE_DIR_PARTS, create=True)
     try:
         lock = lock_at(fd, ".spotlight-usage.lock")
         try:
@@ -1698,15 +1654,21 @@ def cmd_write_usage():
     emit({"written": len(usage["items"])})
 
 
-def _clipboard_entries():
+def _clipboard_json_entries():
     try:
-        fd = walk([".local", "state", "omarchy"])
+        fd = walk(STATE_DIR_PARTS)
     except FileNotFoundError:
-        return []
+        return None
     try:
-        parsed = read_json(fd, "clipboard-history.json", CLIPBOARD_BYTES, [])
+        raw = read_file(fd, "clipboard-history.json", CLIPBOARD_BYTES)
     finally:
         os.close(fd)
+    if raw is None:
+        return None
+    try:
+        parsed = json.loads(raw.decode("utf-8", "replace"))
+    except ValueError:
+        return []
     if not isinstance(parsed, list):
         return []
     out = []
@@ -1718,26 +1680,67 @@ def _clipboard_entries():
         text = item.get("text")
         if not isinstance(text, str) or not text.strip():
             continue
-        out.append(text)
+        out.append(("json", None, text))
     return out
+
+
+def _clipboard_cliphist_entries():
+    if not shutil.which("cliphist"):
+        return []
+    try:
+        raw, _ = run_bounded(["cliphist", "list"], CLIPBOARD_BYTES, 2.0)
+    except Denied:
+        return []
+    out = []
+    for line in raw.decode("utf-8", "replace").splitlines():
+        if len(out) >= CLIP_ENTRIES:
+            break
+        clip_id, sep, preview = line.partition("\t")
+        if not sep or not clip_id.isdigit():
+            continue
+        if preview.startswith("[[ binary data ") and preview.endswith(" ]]"):
+            continue
+        if not preview.strip():
+            continue
+        out.append(("cliphist", clip_id, preview))
+    return out
+
+
+def _clipboard_entries():
+    """Return list of (kind, clip_id, text_or_preview). Prefers JSON file if present, else cliphist."""
+    json_entries = _clipboard_json_entries()
+    if json_entries is not None:
+        return json_entries
+    return _clipboard_cliphist_entries()
+
+
+def _clipboard_title(text):
+    flat = re.sub(r"\s+", " ", text).strip()
+    return flat[:CLIP_TITLE_CHARS] + ("…" if len(flat) > CLIP_TITLE_CHARS else "")
+
+
+def _clipboard_decode(entry):
+    kind, clip_id, text = entry
+    if kind == "json":
+        return text
+    raw, _ = run_bounded(["cliphist", "decode", clip_id], CLIP_TEXT_BYTES, 2.0)
+    return raw.decode("utf-8", "replace")
 
 
 def cmd_read_clipboard():
     """Titles only.
 
-    The full clipboard text is deliberately left on disk: a history holding
-    tokens and passwords has no business being resident in a shell process
-    that outlives the query. `clipboard-copy` re-reads the one entry the user
-    picked and pipes it straight to wl-copy, so it never crosses this boundary.
+    The full clipboard text stays on disk (cliphist DB or JSON store): a history
+    holding tokens and passwords has no business being resident in the shell.
+    `clipboard-copy` re-reads the single picked entry and pipes it straight to wl-copy.
     """
     entries = _clipboard_entries()
     rows = []
-    for index, text in enumerate(entries):
-        flat = re.sub(r"\s+", " ", text).strip()
-        if not flat:
+    for index, entry in enumerate(entries):
+        title = _clipboard_title(entry[2])
+        if not title:
             continue
-        title = flat[:CLIP_TITLE_CHARS] + ("…" if len(flat) > CLIP_TITLE_CHARS else "")
-        rows.append({"index": index, "title": title, "bytes": len(text.encode("utf-8"))})
+        rows.append({"index": index, "title": title, "bytes": len(entry[2].encode("utf-8"))})
     emit({"items": rows})
 
 
@@ -1750,19 +1753,12 @@ def cmd_clipboard_copy(argv):
     entries = _clipboard_entries()
     if index >= len(entries):
         raise Denied("clipboard entry is gone")
-    text = entries[index]
-    # The history may have shifted between listing and activation, so the row
-    # the user actually saw is re-identified by its title before anything is
-    # put on the clipboard.
-    flat = re.sub(r"\s+", " ", text).strip()
-    expected = flat[:CLIP_TITLE_CHARS] + ("…" if len(flat) > CLIP_TITLE_CHARS else "")
-    if expected != argv[1]:
+    entry = entries[index]
+    # Re-identify the row by the title the user saw before touching the clipboard.
+    if _clipboard_title(entry[2]) != argv[1]:
         raise Denied("clipboard entry changed")
+    text = _clipboard_decode(entry)
     payload = text.encode("utf-8")[:CLIP_TEXT_BYTES]
-    # Not run_bounded: wl-copy forks a daemon that has to outlive this call in
-    # order to serve the selection, and tearing down the process group would
-    # take that daemon with it. A plain bounded wait on the parent is right
-    # here — the input is a fixed size and the argv has no operands at all.
     try:
         subprocess.run(["wl-copy"], input=payload, stdout=subprocess.DEVNULL,
                        stderr=subprocess.DEVNULL, timeout=5)
@@ -1772,41 +1768,46 @@ def cmd_clipboard_copy(argv):
 
 
 def cmd_reminders():
-    raw, _ = run_bounded(["omarchy-reminder", "show", "--json"],
-                         REMINDER_BYTES, REMINDER_DEADLINE)
+    """Read active local reminders scheduled by `spotlight-ctl reminder`."""
     try:
-        parsed = json.loads(raw.decode("utf-8", "replace")) if raw else {}
-    except ValueError:
-        parsed = {}
-    items = parsed.get("reminders") if isinstance(parsed, dict) else None
+        fd = walk(STATE_DIR_PARTS)
+    except FileNotFoundError:
+        emit({"reminders": []})
+        return
+    try:
+        parsed = read_json(fd, "reminders.json", REMINDER_BYTES, [])
+    finally:
+        os.close(fd)
+    now = int(time.time())
     rows = []
-    if isinstance(items, list):
-        for item in items[:REMINDER_COUNT]:
+    if isinstance(parsed, list):
+        for item in parsed:
+            if len(rows) >= REMINDER_COUNT:
+                break
             if not isinstance(item, dict):
                 continue
+            due = clamp_int(item.get("due"), 0, now + 365 * 86400 * 10, 0)
+            if due <= now:
+                continue
+            mins = max(1, (due - now + 59) // 60)
+            if mins >= 60:
+                rem = "%dh %dm" % (mins // 60, mins % 60) if mins % 60 else "%dh" % (mins // 60)
+            else:
+                rem = "%dm" % mins
+            try:
+                at_time = datetime.fromtimestamp(due).strftime("%H:%M")
+            except (OverflowError, OSError, ValueError):
+                at_time = ""
             rows.append({
                 "label": clamp_text(item.get("label"), REMINDER_FIELD_CHARS),
-                "remaining": clamp_text(item.get("remaining"), REMINDER_FIELD_CHARS),
-                "atTime": clamp_text(item.get("atTime"), REMINDER_FIELD_CHARS),
+                "remaining": rem,
+                "atTime": at_time,
             })
     emit({"reminders": rows})
 
 
 # ------------------------------------------------------------ toggle states
-# Omarchy keeps most toggles as a flag file, and most of those flags record the
-# *off* state (`bar-off`), so which way the file reads is part of the table.
-# state id -> (path relative to $HOME, does the file existing mean "on")
-TOGGLE_FLAGS = {
-    "idle":         (".local/state/omarchy/indicators/stay-awake", True),
-    "bar":          (".local/state/omarchy/toggles/bar-off", False),
-    "screensaver":  (".local/state/omarchy/toggles/screensaver-off", False),
-    "suspend":      (".local/state/omarchy/toggles/suspend-off", False),
-    "crashcapture": (".local/state/omarchy/toggles/crash-capture-off", False),
-    "touchpad":     (".local/state/omarchy/toggles/hypr/touchpad-disabled-name", False),
-    "touchscreen":  (".local/state/omarchy/toggles/hypr/touchscreen-disabled-name", False),
-    "gaps":         (".local/state/omarchy/toggles/hypr/window-no-gaps.lua", False),
-    "aspect":       (".local/state/omarchy/toggles/hypr/single-window-aspect-ratio.lua", True),
-}
+TOGGLE_FLAGS = {}
 
 
 def _tri(text, on_token, off_token):
@@ -1822,21 +1823,13 @@ def _probe_json(text, key):
 
 
 def _probe_bluetooth(text):
-    # The soft block is the state Omarchy persists (see omarchy-bluetooth-power),
-    # so read the block rather than BlueZ: no D-Bus round trip, and it survives
-    # a reboot the same way the setting does.
     for line in text.splitlines():
         if line.startswith("bluetooth"):
             return line.split()[-1] == "unblocked"
     return None
 
 
-def _probe_nightlight(text):
-    value = _probe_json(text, "enabled")
-    return value if isinstance(value, bool) else None
-
-
-def _probe_mic(text):
+def _probe_wpctl_unmuted(text):
     # wpctl always prints "Volume: <n>", and appends "[MUTED]" when muted.
     if "volume" not in text.lower():
         return None
@@ -1852,72 +1845,98 @@ def _cmd_probe(argv, test):
     return lambda: _run_probe(argv, test)
 
 
+def _proc_running(name, invert=False):
+    def probe():
+        if not shutil.which(name):
+            return None
+        _, _, status = run_bounded(["pgrep", "-x", name], TOGGLE_BYTES, TOGGLE_DEADLINE,
+                                   want_status=True)
+        if status not in (0, 1):
+            return None
+        running = (status == 0)
+        return (not running) if invert else running
+    return probe
+
+
 def _probe_fullscreen(text):
-    # `fullscreenClient == 2` is the state omarchy-hyprland-window-tiled-
-    # fullscreen-toggle sets, and it is the focused window's, not the session's:
-    # Spotlight is a layer surface, so the window behind it stays the active one.
     value = _probe_json(text, "fullscreenClient")
-    return value == 2 if isinstance(value, int) else None
+    if isinstance(value, int):
+        return value in (1, 2)
+    value = _probe_json(text, "fullscreen")
+    return (value in (1, 2) or value is True) if value is not None else None
 
 
-def _probe_scrolling(text):
-    # Dwindle and scrolling are the only two layouts the toggle cycles, so
-    # "scrolling is on" is the whole state rather than half of it.
-    value = _probe_json(text, "tiledLayout")
-    return _tri(value, "scrolling", "dwindle") if isinstance(value, str) else None
+def _probe_gaps(text):
+    try:
+        parsed = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(parsed, dict):
+        return None
+    custom = parsed.get("custom")
+    if isinstance(custom, str) and custom.strip():
+        return not all(tok in ("0", "0px") for tok in custom.split())
+    val = parsed.get("int")
+    return (val > 0) if isinstance(val, int) else None
+
+
+def _probe_layout(text):
+    value = _probe_json(text, "str")
+    return _tri(value, "master", "dwindle") if isinstance(value, str) else None
 
 
 def _probe_opaque(text):
-    # `opaque` is a per-window override, absent from the window's own JSON and
-    # readable only through getprop. Opaque on is transparency off.
     value = _probe_json(text, "opaque")
     return (not value) if isinstance(value, bool) else None
 
 
-def _probe_battery_percent():
-    """The bar writes this one into its own entry in shell.json, so the state
-    is the layout entry rather than a flag file or a command."""
-    # cmd_toggle_states turns a Denied or an OSError here into "unknown", which
-    # is the right answer for a home or a config this helper cannot read.
-    fd = walk([".config", "omarchy"])
-    try:
-        parsed = read_json(fd, "shell.json", SETTINGS_BYTES, None)
-    finally:
-        os.close(fd)
-    bar = parsed.get("bar") if isinstance(parsed, dict) else None
-    layout = bar.get("layout") if isinstance(bar, dict) else None
-    if not isinstance(layout, dict):
-        return None
-    for side in ("left", "center", "right"):
-        for entry in layout.get(side) or []:
-            if isinstance(entry, dict) and entry.get("id") == "omarchy.power":
-                return entry.get("showPercentage") is True
-    # No power module in the bar means nothing to show the percentage on.
+def _probe_dnd():
+    if shutil.which("swaync-client"):
+        return _run_probe(["swaync-client", "-D"], lambda t: _tri(t, "true", "false"))
+    if shutil.which("makoctl"):
+        return _run_probe(["makoctl", "mode"],
+                          lambda t: "do-not-disturb" in t.splitlines())
+    if shutil.which("dunstctl"):
+        return _run_probe(["dunstctl", "is-paused"], lambda t: _tri(t, "true", "false"))
     return None
 
 
-def _probe_speaker():
-    """The sink has to be resolved first: DSP sinks mean @DEFAULT_SINK@ is not
-    always the device omarchy-audio-output-volume actually mutes."""
-    sink, _ = run_bounded(["omarchy-audio-output-sink"], TOGGLE_BYTES, TOGGLE_DEADLINE)
-    sink = sink.decode("utf-8", "replace").strip()
-    if not sink:
-        return None
-    return _run_probe(["pactl", "get-sink-mute", sink],
-                      lambda t: _tri(t, "mute: no", "mute: yes"))
+def _probe_darkmode():
+    try:
+        fd = walk(CONFIG_DIR_PARTS)
+        try:
+            raw = read_file(fd, "theme", 256)
+        finally:
+            os.close(fd)
+        if raw:
+            val = raw.decode("utf-8", "replace").strip().lower()
+            if val == "dark":
+                return True
+            if val == "light":
+                return False
+    except (FileNotFoundError, Denied, OSError):
+        pass
+    if shutil.which("gsettings"):
+        return _run_probe(
+            ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+            lambda t: "light" not in t.lower())
+    return True
 
 
 # state id -> a probe that answers True, False, or None for "cannot tell"
 TOGGLE_PROBES = {
-    "bluetooth":  _cmd_probe(["rfkill", "--noheadings", "--output", "TYPE,SOFT"], _probe_bluetooth),
-    "wifi":       _cmd_probe(["nmcli", "radio", "wifi"], lambda t: _tri(t, "enabled", "disabled")),
-    "nightlight": _cmd_probe(["omarchy-toggle-nightlight", "--status"], _probe_nightlight),
-    "dnd":        _cmd_probe(["omarchy-shell", "notifications", "dndState"], lambda t: _tri(t, "on", "off")),
-    "mic":        _cmd_probe(["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"], _probe_mic),
-    "speaker":    _probe_speaker,
-    "fullscreen": _cmd_probe(["hyprctl", "activewindow", "-j"], _probe_fullscreen),
-    "scrolling":  _cmd_probe(["hyprctl", "activeworkspace", "-j"], _probe_scrolling),
-    "batterypercent": _probe_battery_percent,
+    "bluetooth":    _cmd_probe(["rfkill", "--noheadings", "--output", "TYPE,SOFT"], _probe_bluetooth),
+    "wifi":         _cmd_probe(["nmcli", "radio", "wifi"], lambda t: _tri(t, "enabled", "disabled")),
+    "nightlight":   _proc_running("hyprsunset"),
+    "bar":          _proc_running("waybar"),
+    "idle":         _proc_running("hypridle", invert=True),
+    "dnd":          _probe_dnd,
+    "darkmode":     _probe_darkmode,
+    "mic":          _cmd_probe(["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"], _probe_wpctl_unmuted),
+    "speaker":      _cmd_probe(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"], _probe_wpctl_unmuted),
+    "gaps":         _cmd_probe(["hyprctl", "getoption", "general:gaps_out", "-j"], _probe_gaps),
+    "fullscreen":   _cmd_probe(["hyprctl", "activewindow", "-j"], _probe_fullscreen),
+    "layout":       _cmd_probe(["hyprctl", "getoption", "general:layout", "-j"], _probe_layout),
     "transparency": _cmd_probe(
         ["hyprctl", "-j", "getprop", "activewindow", "opaque"], _probe_opaque),
 }
@@ -2032,7 +2051,7 @@ def currency_record(value, now, base=None, quote=None):
 
 
 def _currency_cache_dir(create=False):
-    return walk([".cache", "omarchy"], create=create)
+    return walk(CACHE_DIR_PARTS, create=create)
 
 
 def _currency_cache_read(fd, now):
@@ -2241,7 +2260,8 @@ def cmd_files(argv):
     # Spotlight, the target this plugin models itself on, is not case
     # sensitive either.
     terms = pattern.split()[:FILES_MAX_TERMS]
-    fd_argv = ["fd", "--hidden", "--follow", "--one-file-system", "--ignore-case",
+    fd_bin = shutil.which("fd") or shutil.which("fdfind") or "fd"
+    fd_argv = [fd_bin, "--hidden", "--follow", "--one-file-system", "--ignore-case",
                "--exclude", ".git", "--exclude", "node_modules", "--exclude", ".cache",
                "--max-results", str(FILES_COUNT)]
     for term in terms[1:]:
@@ -2410,10 +2430,10 @@ def cmd_clipboard_preview(argv):
     entries = _clipboard_entries()
     if index < 0 or index >= len(entries):
         raise Denied("clipboard entry is gone")
-    text = entries[index]
-    flat = re.sub(r"\s+", " ", text).strip()
-    if flat[:CLIP_TITLE_CHARS] + ("…" if len(flat) > CLIP_TITLE_CHARS else "") != argv[1]:
+    entry = entries[index]
+    if _clipboard_title(entry[2]) != argv[1]:
         raise Denied("clipboard entry changed")
+    text = _clipboard_decode(entry)
     lines = text.split("\n")
     excerpt = "\n".join(clamp_text(line, PREVIEW_LINE_CHARS) for line in lines[:PREVIEW_TEXT_LINES])
     excerpt = excerpt[:PREVIEW_CLIP_CHARS]
@@ -3127,7 +3147,7 @@ def cmd_write_settings():
         patch = None
     if not isinstance(patch, dict):
         raise Denied("settings patch is not a JSON object")
-    fd = walk([".config", "omarchy"], create=True)
+    fd = walk(CONFIG_DIR_PARTS, create=True)
     try:
         raw = read_file(fd, "spotlight.json", SETTINGS_BYTES)
         try:
@@ -3173,16 +3193,32 @@ def _hypr_dir():
 
 
 def _bindings_lines(dirfd):
-    raw = read_file(dirfd, "bindings.lua", BINDINGS_BYTES)
+    raw = read_file(dirfd, BINDINGS_FILE, BINDINGS_BYTES)
     return None if raw is None else raw.decode("utf-8", "surrogateescape").split("\n")
 
 
 def _write_bindings(dirfd, lines):
     try:
-        mode = stat.S_IMODE(os.stat("bindings.lua", dir_fd=dirfd, follow_symlinks=False).st_mode)
+        mode = stat.S_IMODE(os.stat(BINDINGS_FILE, dir_fd=dirfd, follow_symlinks=False).st_mode)
     except FileNotFoundError:
         mode = 0o644
-    write_atomic(dirfd, "bindings.lua", "\n".join(lines).encode("utf-8", "surrogateescape"), mode)
+    write_atomic(dirfd, BINDINGS_FILE, "\n".join(lines).encode("utf-8", "surrogateescape"), mode)
+
+
+def _chord_to_hypr_conf(chord):
+    """'SUPER + SHIFT + K' -> ('SUPER SHIFT', 'K')."""
+    parts = [p.strip() for p in str(chord).split(" + ") if p.strip()]
+    if not parts:
+        return "", ""
+    return " ".join(parts[:-1]), parts[-1]
+
+
+def _match_chord(match):
+    if not match:
+        return None
+    mods = match.group("mods").strip()
+    key = match.group("key").strip()
+    return _canon_chord((mods + " + " + key) if mods else key)
 
 
 def _canon_chord(text):
@@ -3390,48 +3426,15 @@ def _strip_managed(lines):
         return lines, []
     end = next((i for i in range(start, len(lines)) if lines[i].strip() == MARK_END), None)
     if end is None:
-        raise Denied("managed block in bindings.lua is not closed")
+        raise Denied("managed block in %s is not closed" % BINDINGS_FILE)
     block = lines[start + 1:end]
     if start and lines[start - 1].strip() == "":
         start -= 1
     return lines[:start] + lines[end + 1:], block
 
 
-def _lua_call_end(lines, start):
-    """Return the last line of an o.bind call, ignoring parentheses inside strings."""
-    depth = 0
-    quote = None
-    escaped = False
-    opened = False
-    for end in range(start, len(lines)):
-        line = lines[end]
-        i = line.find("o.bind") if end == start else 0
-        while i < len(line):
-            char = line[i]
-            if quote:
-                if escaped:
-                    escaped = False
-                elif char == "\\":
-                    escaped = True
-                elif char == quote:
-                    quote = None
-            elif line.startswith("--", i):
-                break
-            elif char in "\"'":
-                quote = char
-            elif char == "(":
-                depth += 1
-                opened = True
-            elif char == ")":
-                depth -= 1
-                if opened and depth == 0:
-                    return end
-            i += 1
-    raise Denied("Spotlight binding in bindings.lua is not closed")
-
-
 def _disable_toggle_calls(lines):
-    """Comment every line of each live Spotlight toggle call."""
+    """Comment every line of each live Spotlight toggle bind in hyprland.conf."""
     lines = list(lines)
     i = 0
     while i < len(lines):
@@ -3439,14 +3442,13 @@ def _disable_toggle_calls(lines):
         if not match:
             i += 1
             continue
-        end = _lua_call_end(lines, i)
+        chord = _match_chord(match)
         if i:
             unbind = UNBIND_RE.match(lines[i - 1])
-            if unbind and _canon_chord(unbind.group(1)) == _canon_chord(match.group("chord")):
+            if unbind and _match_chord(unbind) == chord:
                 lines[i - 1] = DISABLED_PREFIX + lines[i - 1]
-        for line_no in range(i, end + 1):
-            lines[line_no] = DISABLED_PREFIX + lines[line_no]
-        i = end + 1
+        lines[i] = DISABLED_PREFIX + lines[i]
+        i += 1
     return lines
 
 
@@ -3469,11 +3471,11 @@ def cmd_read_binding():
         elif line.startswith(DISABLED_PREFIX):
             old = TOGGLE_RE.match(line[len(DISABLED_PREFIX):])
             if old and reply["previous"] is None:
-                reply["previous"] = old.group("chord")
+                reply["previous"] = _match_chord(old)
         else:
             live = TOGGLE_RE.match(line)
             if live and reply["current"] is None:
-                reply["current"] = live.group("chord")
+                reply["current"] = _match_chord(live)
     emit(reply)
 
 
@@ -3486,24 +3488,22 @@ def cmd_write_binding(argv):
     if len(argv) != 1 or "+" not in argv[0] or not CHORD_RE.match(argv[0]):
         raise Denied("bad chord")
     chord = argv[0]
-    unbind = 'hl.unbind("%s")' % chord
+    mods, key = _chord_to_hypr_conf(chord)
+    unbind = "unbind = %s, %s" % (mods, key)
     fd = _hypr_dir()
     try:
         original = _bindings_lines(fd)
         new_file = original is None
         lines = original or [""]
-        own = {_canon_chord(m.group("chord")) for m in map(TOGGLE_RE.match, lines) if m}
+        own = {_match_chord(m) for m in map(TOGGLE_RE.match, lines) if m}
         lines, block = _strip_managed(lines)
         lines = _disable_toggle_calls(lines)
-        # Unbind a chord someone else holds, and keep an unbind the previous
-        # block already carried: hyprctl reload rebuilds every default, so
-        # "not bound right now" may only mean our own block removed it.
         bound, unknown_mods = _bound_chords()
         unbound = (any(line.strip() == unbind for line in block)
                    or not _chord_is_known(chord, bound, unknown_mods)
                    or (chord in bound and chord not in own))
         block = [MARK_START] + ([unbind] if unbound else []) + [
-            'o.bind("%s", "Spotlight", "%s")' % (chord, TOGGLE_CMD), MARK_END]
+            "bindd = %s, %s, Spotlight, exec, %s" % (mods, key, TOGGLE_CMD), MARK_END]
         body = "\n".join(lines)
         trailing_newline = body.endswith("\n")
         if body:
@@ -3515,7 +3515,7 @@ def cmd_write_binding(argv):
     finally:
         os.close(fd)
     emit({"chord": chord, "unbound": unbound,
-          "path": os.path.join(os.environ["HOME"], ".config", "hypr", "bindings.lua")})
+          "path": os.path.join(os.environ["HOME"], ".config", "hypr", BINDINGS_FILE)})
 
 
 def cmd_revert_binding():
@@ -3532,7 +3532,7 @@ def cmd_revert_binding():
                 lines[i] = line = line[len(DISABLED_PREFIX):]
                 live = TOGGLE_RE.match(line)
                 if live and restored is None:
-                    restored = live.group("chord")
+                    restored = _match_chord(live)
         if lines != original:
             _write_bindings(fd, lines)
     finally:

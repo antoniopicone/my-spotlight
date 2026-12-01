@@ -71,9 +71,17 @@ Item {
   // normalised, count-limited projection. No FileView, no raw subprocess.
   readonly property string helper: decodeURIComponent(
     String(Qt.resolvedUrl("bin/spotlight-helper")).replace(/^file:\/\//, ""))
+  readonly property string ctl: decodeURIComponent(
+    String(Qt.resolvedUrl("bin/spotlight-ctl")).replace(/^file:\/\//, ""))
 
   function helperArgv(args) {
     return ["python3", root.helper].concat(args)
+  }
+
+  function runArgv(argv) {
+    if (!Array.isArray(argv) || argv.length === 0) return
+    var resolved = argv[0] === "spotlight-ctl" ? [root.ctl].concat(argv.slice(1)) : argv
+    Util.execArgv(resolved)
   }
 
   // Every helper call answers with a single JSON object carrying an `ok` flag.
@@ -376,21 +384,17 @@ Item {
   property bool editAfterSave: false
 
   // ------------------------------------------------------------- theme
-  // Shares the [menu] surface tokens, so any theme that styles the Omarchy
-  // menu styles this too. The card is deliberately translucent: the frost is
-  // Hyprland's, applied to this layer's namespace.
+  // Everything visual follows the active desktop theme (Commons.Color / Style).
   readonly property color foreground: Commons.Color.menu.text
   readonly property color accent: Commons.Color.accent
-  // Frosted glass needs something left to frost: at 0.86 the card is opaque
-  // and Hyprland's blur has no visible effect. 0.62 keeps text contrast while
-  // letting the blurred wallpaper through as colour and shape.
-  readonly property color glassBackground: Util.alpha(Commons.Color.menu.background, 0.62)
-  readonly property color glassBorder: Util.alpha(Commons.Color.foreground, 0.09)
-  readonly property color glassSheen: Util.alpha("#ffffff", 0.07)
-  readonly property color scrim: Util.alpha(Commons.Color.menu.scrim, 0.25)
-  readonly property color selectedBackground: Util.alpha(Commons.Color.foreground, 0.12)
+  readonly property color glassBackground: Util.alpha(
+    Commons.Color.menu.background, Commons.Color.backgroundAlpha)
+  readonly property color glassBorder: Commons.Color.border
+  readonly property color glassSheen: "transparent"
+  readonly property color scrim: Commons.Color.menu.scrim
+  readonly property color selectedBackground: Commons.Color.selected
   readonly property color selectedText: Commons.Color.menu.selectedText
-  readonly property color dividerColor: Util.alpha(Commons.Color.foreground, 0.06)
+  readonly property color dividerColor: Commons.Color.stroke
   readonly property string fontFamily: Style.font.menuFamily
 
   // One left rail at `gutter`. The search glyph and every row icon align to
@@ -400,8 +404,8 @@ Item {
   readonly property int listPadding: Style.space(10)
   readonly property int rowInset: gutter - listPadding
 
-  readonly property int cardRadius: Style.space(12)
-  readonly property int rowRadius: Style.space(8)
+  readonly property int cardRadius: Style.radius.panel
+  readonly property int rowRadius: Style.radius.row
   readonly property int searchHeight: Style.space(56)
   readonly property int rowHeight: Style.space(36)
   readonly property int sectionHeight: Style.space(24)
@@ -411,6 +415,7 @@ Item {
   // headings at sectionHeight. A query may still scroll.
   readonly property int maxListHeight: Style.space(456)
   readonly property int hairline: Style.spacing.hairline
+  readonly property int borderWidth: Style.borderWidth
 
   // Between heading (16) and display (24): a hero input that is still an
   // input. Scales with the user's font size rather than being pinned to 18px.
@@ -419,6 +424,49 @@ Item {
   // Reserve the fully expanded height so results never move the search field.
   readonly property int maxCardHeight: searchHeight + hairline
     + listPadding * 2 + maxListHeight + hairline + footerHeight
+
+  // ------------------------------------------------------------- dragging
+  // { x, y } in percent while the card follows the pointer, else null. Letting
+  // go saves it as the same position the settings panel edits.
+  property var dragPosition: null
+
+  function moveCard(position) {
+    var patch = { horizontalPosition: Math.round(position.x), verticalPosition: Math.round(position.y) }
+    root.settings = Object.assign({}, root.settings, patch)
+    root.queueSettings(patch)
+  }
+
+  component CardDrag: MouseArea {
+    id: drag
+    property point origin
+    property point start
+    property Item surface
+    cursorShape: pressed && root.dragPosition ? Qt.ClosedHandCursor : Qt.ArrowCursor
+    preventStealing: true
+    // Measured against the screen: this area moves along with the card.
+    onPressed: function(mouse) {
+      origin = drag.mapToItem(null, mouse.x, mouse.y)
+      start = Qt.point(root.settings.horizontalPosition, root.settings.verticalPosition)
+    }
+    onPositionChanged: function(mouse) {
+      if (!pressed) return
+      var now = drag.mapToItem(null, mouse.x, mouse.y)
+      var dx = now.x - origin.x
+      var dy = now.y - origin.y
+      if (!root.dragPosition && Math.abs(dx) + Math.abs(dy) < 4) return
+      root.dragPosition = {
+        x: Util.clamp(start.x + (surface.travelX > 0 ? dx * 100 / surface.travelX : 0), 0, 100),
+        y: Util.clamp(start.y + (surface.travelY > 0 ? dy * 100 / surface.travelY : 0), 0, 100)
+      }
+    }
+    onReleased: {
+      if (root.dragPosition) root.moveCard(root.dragPosition)
+      root.dragPosition = null
+    }
+    onCanceled: root.dragPosition = null
+    // Double click puts it back where it starts.
+    onDoubleClicked: root.moveCard({ x: 50, y: 50 })
+  }
 
   // ------------------------------------------------------------- lifecycle
   // The payload may carry {"query": "..."} so a keybind can summon Spotlight
@@ -997,10 +1045,9 @@ Item {
 
   function notifyAiFinished(succeeded) {
     if (root.opened && root.aiActive && !root.settingsActive && !root.tourActive) return
-    Util.execArgv(["omarchy", "notification", "send", "--app-name", "Spotlight", "-g", "󰊠", "-u", "low",
-      succeeded ? "Spotlight answer is ready" : "Spotlight AI could not finish",
-      succeeded ? "Open Spotlight to read your answer." : "Open Spotlight to review the error.",
-      "--exec", "omarchy-shell", "shell", "summon", root.pluginId, "{}"])
+    Util.execArgv(["notify-send", "--app-name", "Spotlight", "-u", "low",
+      succeeded ? I18n.t("Spotlight answer is ready") : I18n.t("Spotlight AI could not finish"),
+      succeeded ? I18n.t("Open Spotlight to read your answer.") : I18n.t("Open Spotlight to review the error.")])
   }
 
   function failAi(message) {
@@ -1277,7 +1324,7 @@ Item {
     }
     var id = String(appId || "")
     if (!id) return
-    Util.execArgv(["uwsm-app", "--", "gtk-launch", id + ".desktop"])
+    root.runArgv(["spotlight-ctl", "launch-app", id])
   }
 
   function appRows(q, learnedOnly) {
@@ -1356,6 +1403,7 @@ Item {
 
   function commandRows(q, actionsOnly, learnedOnly) {
     var catalogue = Commands.commands().concat(Commands.quicklinks()).concat(root.menuCommands).concat(root.pluginCommands)
+      .map(I18n.command)
     if (actionsOnly) catalogue = catalogue.filter(function(c) { return c.kind !== "url" })
     if (learnedOnly) catalogue = catalogue.filter(function(c) {
       return c.kind !== "url" && Frecency.hasItem(root.usage, "action:" + c.key)
@@ -1493,7 +1541,7 @@ Item {
       title: "Clear all reminders", subtitle: root.reminderRows.length + " active",
       accessory: "Action", icon: "󰩹",
       primaryLabel: "Clear", resultType: "action", stableId: "action:reminder.clear",
-      payload: { argv: ["omarchy", "reminder", "clear"] }
+      payload: { argv: ["spotlight-ctl", "reminder-clear"] }
     }))
     return out
   }
@@ -1747,13 +1795,13 @@ Item {
       var r = next[j]
       displayModel.append({
         rowIndex: j,
-        rowTitle: r.title,
-        rowSubtitle: r.subtitle,
-        rowAccessory: r.accessory,
+        rowTitle: I18n.rowTitle(r),
+        rowSubtitle: I18n.rowSubtitle(r),
+        rowAccessory: I18n.t(r.accessory),
         rowIcon: r.icon,
         rowImage: r.image,
         rowMono: r.mono,
-        rowSection: root.resultSection(r),
+        rowSection: I18n.t(root.resultSection(r)),
         rowState: (r.payload && r.payload.stateId) ? r.payload.stateId : "",
         selectable: r.kind !== "noop"
       })
@@ -1845,7 +1893,7 @@ Item {
   // ------------------------------------------------------------- actions
   function openUrl(url) {
     if (!url) return
-    Util.execArgv(["omarchy-launch-browser", String(url)])
+    root.runArgv(["spotlight-ctl", "browser", String(url)])
   }
 
   // Spotify Jam links (spotify.link short links or open.spotify.com
@@ -1871,7 +1919,7 @@ Item {
           var parsed = JSON.parse(text)
           if (parsed.ok && typeof parsed.uri === "string") uri = parsed.uri
         } catch (e) { uri = "" }
-        if (uri) Util.execArgv(["uwsm-app", "--", "spotify", "--uri=" + uri])
+        if (uri) Util.execArgv(["spotify", "--uri=" + uri])
         else console.warn("spotlight: spotify-jam could not resolve the link")
       }
     }
@@ -1880,7 +1928,7 @@ Item {
   // With holdIf, the terminal stays open only after that exit status.
   function openHeldTerminal(argv, holdIf) {
     var hold = holdIf === undefined ? [] : ["--hold-if", String(holdIf)]
-    Util.execArgv(["omarchy-launch-terminal", "bash",
+    root.runArgv(["spotlight-ctl", "terminal", "bash",
       root.pluginFolder + "/bin/spotlight-hold.bash"].concat(hold, argv))
   }
 
@@ -1892,7 +1940,7 @@ Item {
     else if (step.url) root.openUrl(step.url)
     else if (step.path) root.openPath(step.path)
     else if (step.terminal) root.openHeldTerminal(step.terminal, step.holdIf)
-    else if (step.argv) Util.execArgv(step.argv)
+    else if (step.argv) root.runArgv(step.argv)
   }
 
   function openPath(path) {
@@ -1944,7 +1992,7 @@ Item {
     var on = root.toggleStates[id] === true
     var argv = r.payload.argv
     if (!Array.isArray(argv) || argv.length === 0) return
-    Util.execArgv(argv)
+    root.runArgv(argv)
     var next = ({})
     for (var k in root.toggleStates) next[k] = root.toggleStates[k]
     next[id] = !on
@@ -1999,7 +2047,7 @@ Item {
       // execArgv, not execDetached: the catalogue holds argv vectors rather
       // than command lines, so nothing here is ever re-tokenized by a shell.
       if (Array.isArray(r.payload.argv) && r.payload.argv.length > 0)
-        Util.execArgv(r.payload.argv)
+        root.runArgv(r.payload.argv)
       break
 
     case "url":
@@ -2030,7 +2078,7 @@ Item {
       // Shift+Enter, on rows that offer it, puts the text on a terminal prompt
       // unexecuted: bash gets it as $1 and the rc file moves it onto readline.
       if (secondary && r.secondaryLabel)
-        Util.execArgv(["omarchy-launch-terminal", "bash", "--rcfile",
+        root.runArgv(["spotlight-ctl", "terminal", "bash", "--rcfile",
           root.pluginFolder + "/bin/spotlight-prefill.bash", "-s", "--", String(r.payload.text || "")])
       else Util.execArgv(["wl-copy", "--", String(r.payload.text || "")])
       break
@@ -2049,7 +2097,7 @@ Item {
 
     case "reminder":
       root.dismiss()
-      Util.execArgv(["omarchy-reminder", String(r.payload.minutes), String(r.payload.message || "")])
+      root.runArgv(["spotlight-ctl", "reminder", String(r.payload.minutes), String(r.payload.message || "")])
       break
 
     case "event":
@@ -2117,11 +2165,11 @@ Item {
     var ics = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//Omarchy//Spotlight//EN",
+      "PRODID:-//Spotlight//Ubuntu//EN",
       "CALSCALE:GREGORIAN",
       "METHOD:PUBLISH",
       "BEGIN:VEVENT",
-      "UID:spotlight-" + stamp + "@omarchy",
+      "UID:spotlight-" + stamp + "@ubuntu",
       "DTSTAMP:" + stamp,
       "DTSTART" + dateOnly + ":" + payload.start,
       "DTEND" + dateOnly + ":" + payload.end,
@@ -2374,7 +2422,7 @@ Item {
       previewDebounce.key = need.key
       previewDebounce.restart()
     }
-    root.preview = r ? Preview.build(r, ctx, root.previewData) : null
+    root.preview = r ? I18n.preview(Preview.build(r, ctx, root.previewData)) : null
   }
 
   function stopPreviewProcess() {
@@ -2884,7 +2932,7 @@ Item {
         var reply = root.helperReply(text)
         if (!reply) return
         if (maintenanceProc.action === "settings" && reply.path)
-          Util.execArgv(["omarchy", "launch", "editor", String(reply.path)])
+          root.runArgv(["spotlight-ctl", "editor", String(reply.path)])
         else if (maintenanceProc.action === "data" && reply.path)
           root.openPath(reply.path)
         else if (maintenanceProc.action === "reset" && reply.reset === true) {
@@ -3001,7 +3049,7 @@ Item {
     color: "transparent"
     // The Hyprland layer rule that frosts this surface matches on this
     // namespace. Renaming it silently turns the glass off.
-    WlrLayershell.namespace: "omarchy-spotlight"
+    WlrLayershell.namespace: "spotlight"
     WlrLayershell.layer: WlrLayer.Overlay
     // Match the shell's KeyboardPanel: reacquire focus even during a fade-out,
     // then yield compositor shortcuts. Closing releases input immediately.
@@ -3083,6 +3131,19 @@ Item {
       onClicked: root.dismiss()
     }
 
+    ThemeShadow {
+      target: card
+      radius: card.radius
+    }
+    ThemeShadow {
+      target: tour
+      radius: root.cardRadius
+    }
+    ThemeShadow {
+      target: settingsPanel
+      radius: root.cardRadius
+    }
+
     Rectangle {
       id: card
       // Hidden items cannot hold focus, which is what keeps keystrokes away
@@ -3097,15 +3158,19 @@ Item {
       height: root.searchHeight
         + root.hairline + root.listPadding * 2 + bodyHeight
         + root.hairline + root.footerHeight
-      // Keep the search field fixed while results grow and shrink below it.
-      x: Style.space(24) + Math.max(0, panel.width - width - Style.space(48))
-        * root.settings.horizontalPosition / 100
-      y: Style.space(24) + Math.max(0, panel.height - root.maxCardHeight - Style.space(48))
-        * root.settings.verticalPosition / 100
+      // The room the card can move in. The vertical span reserves the fully
+      // expanded height, which keeps the search field fixed while results grow
+      // and shrink below it.
+      readonly property real travelX: Math.max(0, panel.width - width - Style.space(48))
+      readonly property real travelY: Math.max(0, panel.height - root.maxCardHeight - Style.space(48))
+      x: Style.space(24) + travelX * (root.dragPosition ? root.dragPosition.x
+        : root.settings.horizontalPosition) / 100
+      y: Style.space(24) + travelY * (root.dragPosition ? root.dragPosition.y
+        : root.settings.verticalPosition) / 100
 
       radius: root.cardRadius
       color: root.glassBackground
-      border.width: root.hairline
+      border.width: root.borderWidth
       border.color: root.glassBorder
       antialiasing: true
 
@@ -3114,8 +3179,9 @@ Item {
       transformOrigin: Item.Top
 
 
-      // Swallow clicks so they don't reach the dismiss MouseArea behind.
-      MouseArea { anchors.fill: parent; onClicked: {} }
+      // Any empty part of the card drags it. This also swallows clicks, so they
+      // don't reach the dismiss MouseArea behind.
+      CardDrag { anchors.fill: parent; surface: card }
 
       // ------------------------------------------------------- search row
       Item {
@@ -3127,8 +3193,8 @@ Item {
           id: searchGlyph
           text: "󰍉"
           textFormat: Text.PlainText
-          color: root.foreground
-          opacity: 0.5
+          color: Style.signature ? root.accent : root.foreground
+          opacity: Style.signature ? 1 : 0.5
           font.family: root.fontFamily
           font.pixelSize: root.searchFontSize
           anchors.left: parent.left
@@ -3161,10 +3227,18 @@ Item {
 
           onTextChanged: root.query = text
 
+          // With nothing typed there is nothing to select, so the field drags
+          // the card too.
+          CardDrag {
+            anchors.fill: parent
+            surface: card
+            visible: input.text.length === 0
+          }
+
           Text {
             anchors.fill: parent
             visible: input.text.length === 0
-            text: "Search for apps and commands…"
+            text: I18n.t("Search for apps and commands…")
             textFormat: Text.PlainText
             color: root.foreground
             opacity: 0.38
@@ -3326,9 +3400,10 @@ Item {
               text: parent.section
               textFormat: Text.PlainText
               elide: Text.ElideRight
-              color: root.foreground
-              opacity: 0.5
-              font.family: root.fontFamily
+              color: Commons.Color.muted
+              font.family: Style.label.family
+              font.capitalization: Style.label.capitalization
+              font.letterSpacing: Style.label.spacing
               font.pixelSize: Style.font.caption
               anchors.left: parent.left
               anchors.leftMargin: root.gutter
@@ -3375,6 +3450,16 @@ Item {
               color: resultRow.armed
                 ? Util.alpha(Commons.Color.urgent, 0.22)
                 : (resultRow.hasCursor ? root.selectedBackground : "transparent")
+
+              Rectangle {
+                visible: Style.signature && resultRow.hasCursor
+                x: Math.round((root.rowInset - width) / 2)
+                anchors.verticalCenter: parent.verticalCenter
+                width: Style.space(5)
+                height: width
+                radius: width / 2
+                color: root.accent
+              }
             }
 
             Image {
@@ -3423,7 +3508,7 @@ Item {
               id: accessoryText
               // The switch replaces the "Action" label rather than crowding it.
               visible: !rowSwitch.visible
-              text: resultRow.armed ? "Press ↵ again to confirm" : resultRow.rowAccessory
+              text: resultRow.armed ? I18n.t("Press ↵ again to confirm") : resultRow.rowAccessory
               textFormat: Text.PlainText
               color: resultRow.armed ? Commons.Color.urgent : root.foreground
               opacity: resultRow.armed ? 1 : 0.38
@@ -3566,15 +3651,15 @@ Item {
         height: root.footerHeight
 
         Text {
-          text: root.settingsSaveFailed ? "Settings not saved" : "󰣇  Omarchy"
+          visible: root.settingsSaveFailed
+          text: I18n.t("Settings not saved")
           textFormat: Text.PlainText
-          color: root.settingsSaveFailed ? Commons.Color.urgent : root.foreground
-          opacity: root.settingsSaveFailed ? 1 : 0.35
-          font.family: root.fontFamily
+          color: Commons.Color.urgent
+          font.family: Style.label.family
+          font.capitalization: Style.label.capitalization
+          font.letterSpacing: Style.label.spacing
           font.pixelSize: Style.font.caption
           anchors.left: parent.left
-          // The mark sits inside the rail the rows use, so it reads as a corner
-          // signature, but not so far out that it crowds the rounded corner.
           anchors.leftMargin: Style.space(15)
           anchors.verticalCenter: parent.verticalCenter
         }
@@ -3587,45 +3672,53 @@ Item {
 
           Text {
             readonly property var sel: root.folderPath ? root.folderRows[root.folderIndex] : root.selectedRow()
-            text: "→  Browse folder"
+            text: I18n.t("→  Browse folder")
             visible: !root.aiActive && root.previewShown && sel !== null && sel !== undefined
               && sel.kind === "file" && sel.accessory === "Folder"
             textFormat: Text.PlainText
             color: root.foreground
             opacity: 0.55
-            font.family: root.fontFamily
+            font.family: Style.label.family
+            font.capitalization: Style.label.capitalization
+            font.letterSpacing: Style.label.spacing
             font.pixelSize: Style.font.caption
           }
 
           Text {
             readonly property var sel: root.folderPath ? root.folderRows[root.folderIndex] : root.selectedRow()
-            text: sel && sel.primaryLabel ? "↵  " + root.primaryLabelFor(sel) : ""
+            text: sel && sel.primaryLabel ? "↵  " + I18n.t(root.primaryLabelFor(sel)) : ""
             visible: !root.aiActive && text.length > 0
             textFormat: Text.PlainText
             color: root.foreground
             opacity: 0.55
-            font.family: root.fontFamily
+            font.family: Style.label.family
+            font.capitalization: Style.label.capitalization
+            font.letterSpacing: Style.label.spacing
             font.pixelSize: Style.font.caption
           }
 
           Text {
             readonly property var sel: root.folderPath ? root.folderRows[root.folderIndex] : root.selectedRow()
-            text: sel && sel.secondaryLabel ? "⇧↵  " + sel.secondaryLabel : ""
+            text: sel && sel.secondaryLabel ? "⇧↵  " + I18n.t(sel.secondaryLabel) : ""
             visible: !root.aiActive && text.length > 0
             textFormat: Text.PlainText
             color: root.foreground
             opacity: 0.4
-            font.family: root.fontFamily
+            font.family: Style.label.family
+            font.capitalization: Style.label.capitalization
+            font.letterSpacing: Style.label.spacing
             font.pixelSize: Style.font.caption
           }
 
           Text {
-            text: root.copyPathTarget() !== "" ? "⌃C  Copy path" : ""
+            text: root.copyPathTarget() !== "" ? I18n.t("⌃C  Copy path") : ""
             visible: !root.aiActive && text.length > 0
             textFormat: Text.PlainText
             color: root.foreground
             opacity: 0.4
-            font.family: root.fontFamily
+            font.family: Style.label.family
+            font.capitalization: Style.label.capitalization
+            font.letterSpacing: Style.label.spacing
             font.pixelSize: Style.font.caption
           }
         }

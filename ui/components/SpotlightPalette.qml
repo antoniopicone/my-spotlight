@@ -13,7 +13,7 @@ QtObject {
   property color accent: Commons.Color.accent
   property string fontFamily: Style.font.family
   property int hairline: 1
-  property int rowRadius: 8
+  property int rowRadius: Style.radius.row
 
   readonly property color dim: Util.alpha(pal.foreground, 0.6)
   readonly property color line: Util.alpha(pal.foreground, 0.1)
@@ -22,5 +22,5 @@ QtObject {
   readonly property color fill: Util.alpha(pal.foreground, 0.04)
   readonly property color fillHot: Util.alpha(pal.foreground, 0.08)
   readonly property color accentFill: Util.alpha(pal.accent, 0.14)
-  readonly property color onAccent: Commons.Color.background
+  readonly property color onAccent: Commons.Color.onAccent
 }

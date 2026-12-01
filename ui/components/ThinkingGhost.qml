@@ -1,9 +1,10 @@
 import QtQuick
+import qs.Commons
 
 // Decorative dotted mascot. Paint once; floating and breathing animate its texture.
 Item {
   id: ghost
-  property color tint: "#9bd2ff"
+  property color tint: Color.accent
   property real drift: 0
   property real breath: 1
   Accessible.ignored: true

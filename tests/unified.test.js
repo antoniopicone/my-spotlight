@@ -11,7 +11,7 @@ test("the displayed model is one globally ranked, capped list with provider sect
   assert.match(qml, /next = root\.globallyRank\(next, parsed\.text\)/)
   assert.match(qml, /Util\.clamp\(root\.settings\.maxResults, 8, root\.maxGlobalResults\)/)
   assert.match(qml, /var limit = target\.implicit\s*\? Math\.min\(root\.maxUnifiedFileRows/)
-  assert.match(qml, /rowSection: root\.resultSection\(r\)/)
+  assert.match(qml, /rowSection: I18n\.t\(root\.resultSection\(r\)\)/)
   assert.match(qml, /section\.property: "rowSection"/)
   for (const label of ["Applications", "Windows", "Commands", "Files", "Clipboard", "Web", "Reminders"])
     assert.ok(qml.includes(`return "${label}"`))
@@ -69,7 +69,7 @@ test("spotlight settings finds all three local maintenance actions", () => {
   assert.deepEqual(rows.map(row => row.title).sort(), [
     "Spotlight Settings",
     "Open Spotlight Data Folder",
-    "Open Spotlight Plugin Folder"
+    "Open Spotlight Folder"
   ].sort())
 })
 

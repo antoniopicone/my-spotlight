@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix="spotlight-qml-check-") as directory:
         if fixture["type"] == "gallery":
             for index, entry in enumerate(fixture["images"]):
                 entry["previewUrl"] = (portrait if index == 0 else image).as_uri()
-    (directory / "Commons").symlink_to("/usr/share/omarchy/shell/Commons")
+    (directory / "Commons").symlink_to(ROOT / "Commons")
     (directory / "ui").symlink_to(ROOT / "ui")
     (directory / "lib").symlink_to(ROOT / "lib")
     (directory / "shell.qml").write_text('''import Quickshell

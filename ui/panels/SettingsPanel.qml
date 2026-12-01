@@ -187,7 +187,7 @@ FocusScope {
 
         Text {
           Layout.fillWidth: true
-          text: "Spotlight Settings"
+          text: I18n.t("Spotlight Settings")
           color: panel.foreground
           font.family: panel.fontFamily
           font.pixelSize: Style.font.title
@@ -197,8 +197,8 @@ FocusScope {
         Text {
           Layout.fillWidth: true
           text: panel.saveFailed
-            ? "Settings not saved: " + (panel.saveError || "Check the file") + ". Retry after fixing it."
-            : "Changes save as you make them."
+            ? I18n.t("Settings not saved: ") + (panel.saveError || I18n.t("Check the file")) + I18n.t(". Retry after fixing it.")
+            : I18n.t("Changes save as you make them.")
           textFormat: Text.PlainText
           elide: Text.ElideRight
           color: panel.saveFailed ? Commons.Color.urgent : panel.dim
@@ -210,13 +210,13 @@ FocusScope {
       TextButton {
         visible: panel.saveFailed
         chrome: panel.chrome
-        text: "Retry save"
+        text: I18n.t("Retry save")
         onClicked: panel.action("retry")
       }
 
       TextButton {
         chrome: panel.chrome
-        text: "Edit file"
+        text: I18n.t("Edit file")
         onClicked: panel.action("edit")
       }
     }
@@ -227,21 +227,21 @@ FocusScope {
 
       Pill {
         chrome: panel.chrome
-        text: "General"
+        text: I18n.t("General")
         selected: panel.activeTab === "general"
         onClicked: panel.showTab("general")
       }
 
       Pill {
         chrome: panel.chrome
-        text: "Search"
+        text: I18n.t("Search")
         selected: panel.activeTab === "search"
         onClicked: panel.showTab("search")
       }
 
       Pill {
         chrome: panel.chrome
-        text: "Appearance"
+        text: I18n.t("Appearance")
         selected: panel.activeTab === "appearance"
         onClicked: panel.showTab("appearance")
       }
@@ -275,15 +275,15 @@ FocusScope {
         width: flick.width - (flick.contentHeight > flick.height ? Style.space(10) : 0)
         spacing: Style.space(10)
 
-        GroupLabel { text: "APPEARANCE"; visible: panel.activeTab === "appearance" }
+        GroupLabel { text: I18n.t("APPEARANCE"); visible: panel.activeTab === "appearance" }
 
         SettingRow {
           visible: panel.activeTab === "appearance"
           chrome: panel.chrome
           glyph: "󰕴"
           switchable: false
-          title: "Vertical position"
-          description: "0% is the top, 50% is the default, 100% is the bottom. Results grow downward; small screens limit movement."
+          title: I18n.t("Vertical position")
+          description: I18n.t("0% is the top, 50% is the default, 100% is the bottom. Results grow downward; small screens limit movement.")
 
           trailing: Stepper {
             chrome: panel.chrome
@@ -300,8 +300,8 @@ FocusScope {
           chrome: panel.chrome
           glyph: "󰁂"
           switchable: false
-          title: "Horizontal position"
-          description: "0% is the left, 50% is the center, 100% is the right. Narrow screens limit movement."
+          title: I18n.t("Horizontal position")
+          description: I18n.t("0% is the left, 50% is the center, 100% is the right. Narrow screens limit movement.")
 
           trailing: Stepper {
             chrome: panel.chrome
@@ -317,8 +317,8 @@ FocusScope {
           visible: panel.activeTab === "appearance"
           chrome: panel.chrome
           glyph: "󰕮"
-          title: "Preview pane"
-          description: "Show details for the selected result beside the list: conversions, file contents, clipboard entries and more."
+          title: I18n.t("Preview pane")
+          description: I18n.t("Show details for the selected result beside the list: conversions, file contents, clipboard entries and more.")
           checked: panel.draft.previewPane === true
           onToggled: panel.toggle("previewPane")
         }
@@ -327,28 +327,28 @@ FocusScope {
           visible: panel.activeTab === "appearance"
           chrome: panel.chrome
           glyph: "󰔎"
-          title: "Reduce motion"
-          description: "Skip Spotlight's opening, closing and resizing animations."
+          title: I18n.t("Reduce motion")
+          description: I18n.t("Skip Spotlight's opening, closing and resizing animations.")
           checked: panel.draft.reduceMotion === true
           onToggled: panel.toggle("reduceMotion")
         }
 
-        GroupLabel { text: "SOURCES"; visible: panel.activeTab === "search" }
+        GroupLabel { text: I18n.t("SOURCES"); visible: panel.activeTab === "search" }
 
         SettingRow {
           visible: panel.activeTab === "search"
           chrome: panel.chrome
           glyph: "󰉋"
-          title: "Files and folders"
-          description: "Find files in your home directory by name."
+          title: I18n.t("Files and folders")
+          description: I18n.t("Find files in your home directory by name.")
           checked: panel.draft.fileSearch === true
           onToggled: panel.toggle("fileSearch")
 
           SubToggle {
             chrome: panel.chrome
             enabled: panel.draft.fileSearch === true
-            text: "Include files in every search"
-            description: "When off, files only appear after you type f, f: or a path."
+            text: I18n.t("Include files in every search")
+            description: I18n.t("When off, files only appear after you type f, f: or a path.")
             checked: panel.draft.fileSearchAlways === true
             onToggled: panel.toggle("fileSearchAlways")
           }
@@ -358,16 +358,16 @@ FocusScope {
           visible: panel.activeTab === "search"
           chrome: panel.chrome
           glyph: "󰅌"
-          title: "Clipboard history"
-          description: "Search what you copied earlier and copy it again with Enter."
+          title: I18n.t("Clipboard history")
+          description: I18n.t("Search what you copied earlier and copy it again with Enter.")
           checked: panel.draft.clipboardSearch === true
           onToggled: panel.toggle("clipboardSearch")
 
           SubToggle {
             chrome: panel.chrome
             enabled: panel.draft.clipboardSearch === true
-            text: "Include clipboard in every search"
-            description: "When off, clipboard entries only appear after you type cb, cb: or clip."
+            text: I18n.t("Include clipboard in every search")
+            description: I18n.t("When off, clipboard entries only appear after you type cb, cb: or clip.")
             checked: panel.draft.clipboardSearchAlways === true
             onToggled: panel.toggle("clipboardSearchAlways")
           }
@@ -377,8 +377,8 @@ FocusScope {
           visible: panel.activeTab === "search"
           chrome: panel.chrome
           glyph: "󰧐"
-          title: "Learn from your choices"
-          description: "Results you pick often move up over time. Nothing leaves this machine."
+          title: I18n.t("Learn from your choices")
+          description: I18n.t("Results you pick often move up over time. Nothing leaves this machine.")
           checked: panel.draft.learningEnabled === true
           onToggled: panel.toggle("learningEnabled")
         }
@@ -389,10 +389,10 @@ FocusScope {
           visible: panel.activeTab === "search"
           chrome: panel.chrome
           glyph: "󱐋"
-          title: "Search suggestions"
-          description: "Complete your query while you type. Queries are sent to "
+          title: I18n.t("Search suggestions")
+          description: I18n.t("Complete your query while you type. Queries are sent to ")
             + (panel.draft.searchEngine === "kagi" ? "Kagi" : "Google")
-            + ", so this is off by default."
+            + I18n.t(", so this is off by default.")
           checked: panel.draft.webSuggestions === true
           onToggled: panel.toggle("webSuggestions")
         }
@@ -402,8 +402,8 @@ FocusScope {
           chrome: panel.chrome
           glyph: "󱐋"
           switchable: false
-          title: "Search suggestions shown"
-          description: "How many suggestions the web provider may add. Zero hides them."
+          title: I18n.t("Search suggestions shown")
+          description: I18n.t("How many suggestions the web provider may add. Zero hides them.")
 
           trailing: Stepper {
             chrome: panel.chrome
@@ -419,8 +419,8 @@ FocusScope {
           chrome: panel.chrome
           glyph: "󰖟"
           switchable: false
-          title: "Web search engine"
-          description: "Where the web search result opens when you press Enter, and which provider answers search suggestions."
+          title: I18n.t("Web search engine")
+          description: I18n.t("Where the web search result opens when you press Enter, and which provider answers search suggestions.")
 
           trailing: ChoiceMenu {
             chrome: panel.chrome
@@ -443,7 +443,7 @@ FocusScope {
           onChanged: function(patch) { panel.changed(patch) }
         }
 
-        GroupLabel { text: "ARTIFACTS"; visible: panel.activeTab === "ai" }
+        GroupLabel { text: I18n.t("ARTIFACTS"); visible: panel.activeTab === "ai" }
 
         ArtifactSettingsPage {
           id: artifactSettingsPage
@@ -454,14 +454,14 @@ FocusScope {
           onChanged: function(patch) { panel.changed(patch) }
         }
 
-        GroupLabel { text: "CURRENCY"; visible: panel.activeTab === "search" }
+        GroupLabel { text: I18n.t("CURRENCY"); visible: panel.activeTab === "search" }
 
         SettingRow {
           visible: panel.activeTab === "search"
           chrome: panel.chrome
           glyph: "󰑤"
-          title: "Currency rates"
-          description: "Fetch rates from Frankfurter for complete currency queries."
+          title: I18n.t("Currency rates")
+          description: I18n.t("Fetch rates from Frankfurter for complete currency queries.")
           checked: panel.draft.currencyRates !== false
           onToggled: panel.toggle("currencyRates")
         }
@@ -471,10 +471,10 @@ FocusScope {
           chrome: panel.chrome
           glyph: "󰠓"
           switchable: false
-          title: "Default currency"
+          title: I18n.t("Default currency")
           description: currencyCodeField.valid
-            ? "Type a 3-letter currency code, or leave blank. Explicit targets take priority."
-            : "Enter a supported 3-letter currency code, or clear the field."
+            ? I18n.t("Type a 3-letter currency code, or leave blank. Explicit targets take priority.")
+            : I18n.t("Enter a supported 3-letter currency code, or clear the field.")
 
           trailing: CurrencyField {
             id: currencyCodeField
@@ -485,15 +485,15 @@ FocusScope {
           }
         }
 
-        GroupLabel { text: "RESULTS"; visible: panel.activeTab === "search" }
+        GroupLabel { text: I18n.t("RESULTS"); visible: panel.activeTab === "search" }
 
         SettingRow {
           visible: panel.activeTab === "search"
           chrome: panel.chrome
           glyph: "󰒺"
           switchable: false
-          title: "Results shown"
-          description: "How many rows the list holds before it stops adding more."
+          title: I18n.t("Results shown")
+          description: I18n.t("How many rows the list holds before it stops adding more.")
 
           trailing: Stepper {
             chrome: panel.chrome
@@ -509,8 +509,8 @@ FocusScope {
           chrome: panel.chrome
           glyph: "󰀻"
           switchable: false
-          title: "Applications shown"
-          description: "How many application matches a query can contribute."
+          title: I18n.t("Applications shown")
+          description: I18n.t("How many application matches a query can contribute.")
 
           trailing: Stepper {
             chrome: panel.chrome
@@ -521,17 +521,17 @@ FocusScope {
           }
         }
 
-        GroupLabel { text: "SHORTCUT"; visible: panel.activeTab === "general" }
+        GroupLabel { text: I18n.t("SHORTCUT"); visible: panel.activeTab === "general" }
 
         SettingRow {
           visible: panel.activeTab === "general"
           chrome: panel.chrome
           glyph: "󰌌"
           switchable: false
-          title: "Open Spotlight"
+          title: I18n.t("Open Spotlight")
           description: panel.currentBinding !== ""
-            ? "The shortcut that opens this launcher from anywhere."
-            : "No shortcut is set yet. Pick one to open Spotlight from anywhere."
+            ? I18n.t("The shortcut that opens this launcher from anywhere.")
+            : I18n.t("No shortcut is set yet. Pick one to open Spotlight from anywhere.")
 
           trailing: RowLayout {
             spacing: Style.space(10)
@@ -540,26 +540,26 @@ FocusScope {
               chrome: panel.chrome
               chord: panel.currentBinding
               small: true
-              emptyText: "None"
+              emptyText: I18n.t("None")
             }
 
             Pill {
               chrome: panel.chrome
-              text: "Change"
+              text: I18n.t("Change")
               onClicked: panel.action("shortcut")
             }
           }
         }
 
-        GroupLabel { text: "MAINTENANCE"; visible: panel.activeTab === "general" }
+        GroupLabel { text: I18n.t("MAINTENANCE"); visible: panel.activeTab === "general" }
 
         SettingRow {
           visible: panel.activeTab === "general"
           chrome: panel.chrome
           glyph: "󰑐"
           switchable: false
-          title: "Setup and data"
-          description: "Run the tour again, open the folder holding the learning data, or clear that data."
+          title: I18n.t("Setup and data")
+          description: I18n.t("Run the tour again, open the folder holding the learning data, or clear that data.")
 
           RowLayout {
             Layout.fillWidth: true
@@ -567,20 +567,20 @@ FocusScope {
 
             Pill {
               chrome: panel.chrome
-              text: "Run setup tour"
+              text: I18n.t("Run setup tour")
               onClicked: panel.action("tour")
             }
 
             Pill {
               chrome: panel.chrome
-              text: "Data folder"
+              text: I18n.t("Data folder")
               onClicked: panel.action("data")
             }
 
             Pill {
               chrome: panel.chrome
-              text: panel.resetArmed ? "Press again to reset"
-                : panel.resetDone ? "Learning data cleared" : "Reset learning data"
+              text: panel.resetArmed ? I18n.t("Press again to reset")
+                : panel.resetDone ? I18n.t("Learning data cleared") : I18n.t("Reset learning data")
               selected: panel.resetArmed
               onClicked: {
                 if (!panel.resetArmed) { panel.resetArmed = true; panel.resetDone = false; return }
@@ -601,7 +601,7 @@ FocusScope {
 
       Text {
         Layout.fillWidth: true
-        text: "Esc closes"
+        text: I18n.t("Esc closes")
         color: panel.dim
         font.family: panel.fontFamily
         font.pixelSize: Style.font.caption
@@ -609,7 +609,7 @@ FocusScope {
 
       PrimaryButton {
         chrome: panel.chrome
-        text: "Done"
+        text: I18n.t("Done")
         glyph: "󰄬"
         onClicked: panel.finish()
       }

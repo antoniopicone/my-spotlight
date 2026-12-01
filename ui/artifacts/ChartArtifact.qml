@@ -10,7 +10,8 @@ ArtifactCard {
   sourceUrl: artifact.sourceUrl
   retrievedAt: artifact.retrievedAt
   glyph: "󰄧"
-  readonly property var colors: ["#8acaff", "#c0afff", "#8ae1cd", "#ffd09b", "#f9a8cb", "#e5df89", "#91b6aa", "#a9b6cc"]
+  readonly property var colors: [Color.blue, Color.magenta, Color.cyan, Color.orange,
+    Color.urgent, Color.yellow, Color.green, Color.muted]
   property int selected: -1
   readonly property bool donut: artifact.variant === "donut"
   readonly property var scale: ChartMath.extent(artifact.series)
@@ -42,7 +43,7 @@ ArtifactCard {
       text: ChartMath.format(chartCard.artifact.series[0].values[chartCard.headlineIndex])
       font.pixelSize: 42
       font.weight: Font.Light
-      color: "#ffffff"
+      color: Color.foreground
     }
     ColumnLayout {
       Layout.fillWidth: true
@@ -67,8 +68,8 @@ ArtifactCard {
     Layout.fillWidth: true
     implicitHeight: 236
     radius: 14
-    color: "#18212e48"
-    border.color: "#20ffffff"
+    color: Color.fade(Color.foreground, 0.04)
+    border.color: Color.fade(Color.foreground, 0.13)
     activeFocusOnTab: true
     Accessible.role: Accessible.Chart
     Accessible.name: chartCard.artifact.title
@@ -105,14 +106,14 @@ ArtifactCard {
         var left = 52, right = width - 14, top = 12, bottom = height - 38
         var range = chartCard.scale.high - chartCard.scale.low
         function y(value) { return bottom - (value - chartCard.scale.low) / range * (bottom - top) }
-        ctx.font = "12px sans-serif"
+        ctx.font = "12px '" + Style.font.menuFamily + "'"
         ctx.textBaseline = "middle"
         for (var tick = 0; tick <= 4; tick++) {
           var value = chartCard.scale.low + range * tick / 4, row = y(value)
-          ctx.strokeStyle = "#20ffffff"
+          ctx.strokeStyle = Color.fade(Color.foreground, 0.13)
           ctx.lineWidth = 1
           ctx.beginPath(); ctx.moveTo(left, row); ctx.lineTo(right, row); ctx.stroke()
-          ctx.fillStyle = "#a5bdd7"
+          ctx.fillStyle = Color.muted
           ctx.textAlign = "right"
           ctx.fillText(ChartMath.format(value), left - 9, row)
         }
@@ -139,8 +140,8 @@ ArtifactCard {
           } else {
             if (seriesIndex === 0) {
               var wash = ctx.createLinearGradient(0, top, 0, bottom)
-              wash.addColorStop(0, "rgba(138,202,255,0.24)")
-              wash.addColorStop(1, "rgba(138,202,255,0.02)")
+              wash.addColorStop(0, String(Color.fade(chartCard.colors[seriesIndex], 0.24)))
+              wash.addColorStop(1, String(Color.fade(chartCard.colors[seriesIndex], 0.02)))
               ctx.fillStyle = wash
               ctx.beginPath(); ctx.moveTo(left, y(0))
               entry.values.forEach(function(value, index) { ctx.lineTo(left + index * step, y(value)) })
@@ -162,7 +163,7 @@ ArtifactCard {
           }
           ctx.globalAlpha = 1
         })
-        ctx.fillStyle = "#a5bdd7"
+        ctx.fillStyle = Color.muted
         ctx.textAlign = "center"
         data.labels.forEach(function(label, index) {
           if (count > 8 && index !== count - 1 && index % Math.ceil(count / 6) !== 0) return
@@ -185,7 +186,7 @@ ArtifactCard {
       }
       ArtifactText {
         Layout.alignment: Qt.AlignHCenter
-        text: chartCard.selected < 0 ? "Total" : Math.round(chartCard.artifact.series[0].values[chartCard.selected] / chartCard.total * 100) + "%"
+        text: chartCard.selected < 0 ? I18n.t("Total") : Math.round(chartCard.artifact.series[0].values[chartCard.selected] / chartCard.total * 100) + "%"
         color: chartCard.secondaryText
       }
     }
@@ -218,11 +219,11 @@ ArtifactCard {
 
   ArtifactText {
     Layout.fillWidth: true
-    text: chartCard.selected < 0 ? "Hover or use ← → for exact values"
+    text: chartCard.selected < 0 ? I18n.t("Hover or use ← → for exact values")
       : chartCard.artifact.labels[chartCard.selected] + "  ·  " + chartCard.artifact.series.map(function(entry) {
         return entry.label + ": " + String(entry.values[chartCard.selected]) + (chartCard.artifact.unit ? " " + chartCard.artifact.unit : "")
       }).join("   ·   ")
-    color: chartCard.selected < 0 ? chartCard.mutedText : "#d8ecff"
+    color: chartCard.selected < 0 ? chartCard.mutedText : Color.foreground
     font.pixelSize: Style.font.body
   }
 }

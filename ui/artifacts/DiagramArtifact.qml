@@ -20,7 +20,7 @@ ArtifactCard {
     Layout.fillWidth: true
     ArtifactText {
       Layout.fillWidth: true
-      text: "CONNECTION " + (diagramCard.selectedEdge + 1) + " OF " + diagramCard.artifact.edges.length
+      text: I18n.t("CONNECTION %1 OF %2", diagramCard.selectedEdge + 1, diagramCard.artifact.edges.length)
       color: diagramCard.mutedText
       font.pixelSize: Style.font.caption
       font.weight: Font.DemiBold
@@ -29,14 +29,14 @@ ArtifactCard {
       chrome: diagramCard.actionChrome
       text: "‹"
       Accessible.role: Accessible.Button
-      Accessible.name: "Previous connection"
+      Accessible.name: I18n.t("Previous connection")
       onClicked: diagramCard.selectNext(-1)
     }
     Pill {
       chrome: diagramCard.actionChrome
       text: "›"
       Accessible.role: Accessible.Button
-      Accessible.name: "Next connection"
+      Accessible.name: I18n.t("Next connection")
       onClicked: diagramCard.selectNext(1)
     }
   }
@@ -62,8 +62,8 @@ ArtifactCard {
     readonly property var grid: Diagram.grid(diagramCard.artifact.nodes)
     implicitHeight: grid.rows.length * 96 + 12
     radius: 14
-    color: "#18212e48"
-    border.color: "#20ffffff"
+    color: Color.fade(Color.foreground, 0.04)
+    border.color: Color.fade(Color.foreground, 0.13)
     function geometry(id) {
       return Diagram.geometry(diagramCard.artifact.nodes.filter(function(node) { return node.id === id })[0], grid, width)
     }
@@ -81,7 +81,7 @@ ArtifactCard {
       function draw(ctx, edge, selected) {
         var points = Diagram.route(board.geometry(edge.from), board.geometry(edge.to))
         ctx.globalAlpha = selected ? 1 : .18
-        ctx.strokeStyle = selected ? "#b8e0ff" : "#93c9f5"
+        ctx.strokeStyle = selected ? Color.accent : Color.muted
         ctx.lineWidth = selected ? 2.5 : 1.5
         ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1])
         for (var i = 1; i < points.length - 1; i++) {
@@ -127,11 +127,11 @@ ArtifactCard {
         width: position.w
         height: position.h
         radius: 12
-        color: selected ? "#3e5e80" : "#2b4058"
-        border.color: selected || activeFocus ? "#a6d6ff" : "#5c7796"
+        color: selected ? Color.cardHover : Color.card
+        border.color: selected || activeFocus ? Color.accent : Color.muted
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
-        Accessible.name: modelData.label + ": show outgoing connection"
+        Accessible.name: modelData.label + I18n.t(": show outgoing connection")
         function selectOutgoing() {
           for (var i = 0; i < diagramCard.artifact.edges.length; i++) {
             if (diagramCard.artifact.edges[i].from === modelData.id) { diagramCard.selectedEdge = i; return }
@@ -161,7 +161,7 @@ ArtifactCard {
 
   Pill {
     chrome: diagramCard.actionChrome
-    text: "Copy diagram"
+    text: I18n.t("Copy diagram")
     onClicked: diagramCard.copyRequested(diagramCard.artifact.edges.map(function(edge) {
       return diagramCard.nodeLabel(edge.from) + " → " + diagramCard.nodeLabel(edge.to) + (edge.label ? " · " + edge.label : "")
     }).join("\n"))

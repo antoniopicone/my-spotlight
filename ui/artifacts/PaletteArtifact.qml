@@ -5,7 +5,7 @@ import "../components"
 
 ArtifactCard {
   id: paletteCard
-  subtitle: "Select a swatch to copy its HEX value"
+  subtitle: I18n.t("Select a swatch to copy its HEX value")
   glyph: "󰏘"
 
   function ink(color) {
@@ -27,13 +27,13 @@ ArtifactCard {
         implicitHeight: 138
         radius: 14
         color: modelData.hex
-        border.color: activeFocus || hover.containsMouse ? "#ffffff" : "#30ffffff"
+        border.color: activeFocus || hover.containsMouse ? Color.accent : Color.fade(Color.foreground, 0.19)
         border.width: activeFocus || hover.containsMouse ? 2 : 1
         activeFocusOnTab: true
         Keys.onReturnPressed: paletteCard.copyRequested(modelData.hex)
         Keys.onSpacePressed: paletteCard.copyRequested(modelData.hex)
         Accessible.role: Accessible.Button
-        Accessible.name: "Copy " + modelData.label + " " + modelData.hex
+        Accessible.name: I18n.t("Copy ") + modelData.label + " " + modelData.hex
 
         ColumnLayout {
           anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 10 }
@@ -68,29 +68,29 @@ ArtifactCard {
     implicitHeight: 78
     radius: 14
     color: paletteCard.artifact.colors[0].hex
-    border.color: "#30ffffff"
+    border.color: Color.fade(Color.foreground, 0.19)
     RowLayout {
       anchors.fill: parent
       anchors.margins: 14
       ColumnLayout {
         Layout.fillWidth: true
         spacing: 3
-        ArtifactText { text: "A little preview"; color: paletteCard.ink(paletteCard.artifact.colors[0].hex); font.bold: true }
-        ArtifactText { text: "Background · accent · action"; color: paletteCard.ink(paletteCard.artifact.colors[0].hex); font.pixelSize: Style.font.caption }
+        ArtifactText { text: I18n.t("A little preview"); color: paletteCard.ink(paletteCard.artifact.colors[0].hex); font.bold: true }
+        ArtifactText { text: I18n.t("Background · accent · action"); color: paletteCard.ink(paletteCard.artifact.colors[0].hex); font.pixelSize: Style.font.caption }
       }
       Rectangle {
         implicitWidth: 100
         implicitHeight: 36
         radius: 10
         color: paletteCard.artifact.colors[1].hex
-        ArtifactText { anchors.centerIn: parent; text: "Button"; color: paletteCard.ink(paletteCard.artifact.colors[1].hex); font.bold: true }
+        ArtifactText { anchors.centerIn: parent; text: I18n.t("Button"); color: paletteCard.ink(paletteCard.artifact.colors[1].hex); font.bold: true }
       }
     }
   }
 
   Pill {
     chrome: paletteCard.actionChrome
-    text: "Copy palette"
+    text: I18n.t("Copy palette")
     onClicked: paletteCard.copyRequested(paletteCard.artifact.colors.map(function(color) { return color.label + ": " + color.hex }).join("\n"))
   }
 }

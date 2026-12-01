@@ -29,7 +29,7 @@ Item {
         || ["save", "apply"].indexOf(action) < 0) return
     galleryProcess.identity = identity
     galleryProcess.delivered = false
-    setGalleryStatus(identity, action === "save" ? "Saving…" : "Applying…")
+    setGalleryStatus(identity, action === "save" ? I18n.t("Saving…") : I18n.t("Applying…"))
     galleryProcess.command = helperCommand.concat(["gallery", action, identity])
     galleryProcess.running = true
   }
@@ -43,12 +43,12 @@ Item {
         galleryProcess.delivered = true
         try {
           var reply = JSON.parse(text)
-          panel.setGalleryStatus(galleryProcess.identity, reply.ok ? reply.status : reply.error || "Image action failed")
-        } catch (error) { panel.setGalleryStatus(galleryProcess.identity, "Image action failed") }
+          panel.setGalleryStatus(galleryProcess.identity, reply.ok ? reply.status : reply.error || I18n.t("Image action failed"))
+        } catch (error) { panel.setGalleryStatus(galleryProcess.identity, I18n.t("Image action failed")) }
       }
     }
     onExited: Qt.callLater(function() {
-      if (!galleryProcess.delivered) panel.setGalleryStatus(galleryProcess.identity, "Image action failed")
+      if (!galleryProcess.delivered) panel.setGalleryStatus(galleryProcess.identity, I18n.t("Image action failed"))
     })
   }
   // ponytail: remember up to 32 checklists in this shell session. Add disk
@@ -79,10 +79,7 @@ Item {
     accent: panel.accent
     fontFamily: panel.fontFamily
   }
-  readonly property color bodyColor: {
-    var bg = Commons.Color.menu.background
-    return bg.r * 0.21 + bg.g * 0.72 + bg.b * 0.07 < 0.5 ? "#f2f0ed" : "#242225"
-  }
+  readonly property color bodyColor: Commons.Color.menu.text
 
   function focusFirst() { backButton.forceActiveFocus() }
   function scrollBy(amount) {
@@ -138,7 +135,7 @@ Item {
       TextButton {
         id: backButton
         chrome: panel.chrome
-        text: "← Results"
+        text: I18n.t("← Results")
         onClicked: panel.backRequested()
       }
 
@@ -147,7 +144,7 @@ Item {
         visible: panel.busy || panel.error !== ""
         Text {
           Layout.fillWidth: true
-          text: panel.busy ? "THINKING" : "ERROR"
+          text: panel.busy ? I18n.t("THINKING") : I18n.t("ERROR")
           color: panel.busy ? panel.accent : Commons.Color.urgent
           font.family: panel.fontFamily
           font.pixelSize: Style.font.caption
@@ -156,20 +153,20 @@ Item {
         Pill {
           visible: panel.busy
           chrome: panel.chrome
-          text: "Cancel"
+          text: I18n.t("Cancel")
           Accessible.role: Accessible.Button
-          Accessible.name: "Cancel AI request"
+          Accessible.name: I18n.t("Cancel AI request")
           onClicked: panel.cancelRequested()
         }
       }
 
       Text {
         Layout.fillWidth: true
-        text: panel.busy ? (panel.progress || "Starting…") : panel.error
+        text: I18n.t(panel.busy ? (panel.progress.trim() || "Starting…") : panel.error)
         textFormat: Text.PlainText
         visible: panel.busy || panel.error !== ""
         color: panel.error ? Commons.Color.urgent : panel.bodyColor
-        font.family: "sans-serif"
+        font.family: panel.fontFamily
         font.pixelSize: Style.font.body + 1
         wrapMode: Text.WordWrap
       }
@@ -179,7 +176,7 @@ Item {
         visible: panel.result && panel.result.text !== ""
         Text {
           Layout.fillWidth: true
-          text: "ANSWER"
+          text: I18n.t("ANSWER")
           color: panel.accent
           font.family: panel.fontFamily
           font.pixelSize: Style.font.caption
@@ -187,7 +184,7 @@ Item {
         }
         PrimaryButton {
           chrome: panel.chrome
-          text: "Copy answer"
+          text: I18n.t("Copy answer")
           glyph: "󰆏"
           implicitHeight: Style.space(29)
           onClicked: panel.copyRequested(panel.result.text)
@@ -211,7 +208,7 @@ Item {
             selectByMouse: true
             wrapMode: TextEdit.Wrap
             color: panel.bodyColor
-            font.family: "sans-serif"
+            font.family: panel.fontFamily
             font.pixelSize: Style.font.body + 1
             onLinkActivated: function(link) {
               if (/^https?:\/\//i.test(link)) panel.openRequested(link)
@@ -237,7 +234,7 @@ Item {
           text: modelData
           textFormat: Text.PlainText
           color: panel.bodyColor
-          font.family: "sans-serif"
+          font.family: panel.fontFamily
           font.pixelSize: Style.font.body
           wrapMode: Text.WordWrap
         }
@@ -270,7 +267,7 @@ Item {
 
           Text {
             Layout.fillWidth: true
-            text: "COMMAND " + (index + 1)
+            text: I18n.t("COMMAND %1", index + 1)
             textFormat: Text.PlainText
             color: panel.accent
             font.family: panel.fontFamily
@@ -283,7 +280,7 @@ Item {
             text: modelData.explanation
             textFormat: Text.PlainText
             color: panel.bodyColor
-            font.family: "sans-serif"
+            font.family: panel.fontFamily
             font.pixelSize: Style.font.body + 1
             wrapMode: Text.WordWrap
           }

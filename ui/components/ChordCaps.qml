@@ -9,7 +9,7 @@ RowLayout {
   property SpotlightPalette chrome: SpotlightPalette {}
   property string chord: ""
   property bool small: false
-  property string emptyText: "No shortcut yet"
+  property string emptyText: I18n.t("No shortcut yet")
 
   spacing: Style.space(caps.small ? 4 : 8)
 

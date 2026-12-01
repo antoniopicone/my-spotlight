@@ -7,7 +7,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix="spotlight-settings-") as directory:
     directory = Path(directory)
-    (directory / "Commons").symlink_to("/usr/share/omarchy/shell/Commons")
+    (directory / "Commons").symlink_to(ROOT / "Commons")
     (directory / "ui").symlink_to(ROOT / "ui")
     (directory / "lib").symlink_to(ROOT / "lib")
     (directory / "shell.qml").write_text('''import Quickshell

@@ -20,8 +20,8 @@ ArtifactCard {
         required property int index
         Layout.fillWidth: true
         implicitHeight: eventContent.implicitHeight + 28
-        readonly property color tint: modelData.status === "done" ? "#9ce9d1"
-          : modelData.status === "current" ? "#ffd09b" : "#9bd2ff"
+        readonly property color tint: modelData.status === "done" ? Color.green
+          : modelData.status === "current" ? Color.orange : Color.accent
 
         Rectangle {
           x: 7
@@ -29,7 +29,7 @@ ArtifactCard {
           width: 2
           height: parent.height - 4
           visible: event.index < timelineCard.artifact.entries.length - 1
-          color: "#30a5bdd7"
+          color: Color.fade(Color.muted, 0.25)
         }
         Rectangle {
           x: 0
@@ -37,14 +37,14 @@ ArtifactCard {
           width: 16
           height: 16
           radius: 8
-          color: event.modelData.status === "done" ? event.tint : "#304661"
+          color: event.modelData.status === "done" ? event.tint : Color.card
           border.color: event.tint
           border.width: 2
           ArtifactText {
             anchors.centerIn: parent
             visible: event.modelData.status === "done"
             text: "✓"
-            color: "#19283d"
+            color: Color.background
             font.pixelSize: 10
           }
         }
@@ -53,8 +53,8 @@ ArtifactCard {
           anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 32 }
           height: eventContent.implicitHeight + 20
           radius: 14
-          color: event.modelData.status === "current" ? "#16ffd09b" : "#08ffffff"
-          border.color: "#18ffffff"
+          color: event.modelData.status === "current" ? Color.fade(Color.orange, 0.09) : Color.fade(Color.foreground, 0.03)
+          border.color: Color.fade(Color.foreground, 0.09)
         }
         ColumnLayout {
           id: eventContent
@@ -71,7 +71,7 @@ ArtifactCard {
             }
             ArtifactText {
               visible: event.modelData.status !== "planned"
-              text: event.modelData.status === "done" ? "Completed" : "Current"
+              text: event.modelData.status === "done" ? I18n.t("Completed") : I18n.t("Current")
               color: event.tint
               font.pixelSize: Style.font.caption
             }
@@ -90,7 +90,7 @@ ArtifactCard {
           TextButton {
             visible: event.modelData.sourceUrl !== ""
             chrome: timelineCard.actionChrome
-            text: "Source ↗"
+            text: I18n.t("Source ↗")
             onClicked: timelineCard.openRequested(event.modelData.sourceUrl)
           }
         }
@@ -100,7 +100,7 @@ ArtifactCard {
 
   Pill {
     chrome: timelineCard.actionChrome
-    text: "Copy timeline"
+    text: I18n.t("Copy timeline")
     onClicked: timelineCard.copyRequested(timelineCard.artifact.entries.map(function(entry) {
       return entry.when + " · " + entry.title + "\n" + entry.description
         + (entry.sourceUrl ? "\n" + entry.sourceUrl : "")

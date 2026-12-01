@@ -21,7 +21,7 @@ ColumnLayout {
 
   Text {
     Layout.fillWidth: true
-    text: "Weather"
+    text: I18n.t("Weather")
     color: page.chrome.foreground
     font.family: page.chrome.fontFamily
     font.pixelSize: Style.font.title
@@ -32,15 +32,15 @@ ColumnLayout {
     chrome: page.chrome
     glyph: "󰖐"
     switchable: false
-    title: "Weather default location"
-    description: "Used only for weather questions without a place. A place in your question wins."
+    title: I18n.t("Weather default location")
+    description: I18n.t("Used only for weather questions without a place. A place in your question wins.")
 
     trailing: TextField {
       id: locationField
       implicitWidth: Style.space(205)
       implicitHeight: Style.space(30)
       text: (page.artifactSettings.weather || {}).defaultLocation || ""
-      placeholderText: "City, region"
+      placeholderText: I18n.t("City, region")
       maximumLength: 120
       font.family: page.chrome.fontFamily
       font.pixelSize: Style.font.body
@@ -59,7 +59,7 @@ ColumnLayout {
 
   Text {
     Layout.fillWidth: true
-    text: "Weather cards need AI web search. Spotlight does not fetch weather data itself."
+    text: I18n.t("Weather cards need AI web search. Spotlight does not fetch weather data itself.")
     color: page.chrome.dim
     font.family: page.chrome.fontFamily
     font.pixelSize: Style.font.caption

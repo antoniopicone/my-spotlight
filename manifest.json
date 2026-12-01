@@ -1,16 +1,17 @@
 {
   "schemaVersion": 1,
-  "id": "io.github.maajix.spotlight",
+  "id": "spotlight.ubuntu.macish",
   "name": "Spotlight",
-  "version": "1.7.12",
-  "author": "Max Randhahn",
-  "description": "A Raycast-style launcher for Omarchy. Spotlight launches applications, switches windows, finds files, searches clipboard history, runs Omarchy commands and toggles system settings such as Wi-Fi and night light from a single input. Natural-language input covers calculations, unit conversions, reminders and calendar events, and search prefixes route queries to sites such as YouTube and GitHub. Spotlight runs inside omarchy-shell and opens instantly, without a separate background process.",
+  "version": "1.7.12-ubuntu-macish",
+  "author": "Max Randhahn (ported to Ubuntu 26.10 + Hyprland + Macish)",
+  "description": "A fast, local-first macOS-styled (Macish) Spotlight command palette for Ubuntu 26.10 with Hyprland and Quickshell. Launches applications, switches windows, finds files via fdfind, searches cliphist clipboard history, runs Ubuntu/Hyprland system toggles and commands, calculates, converts units & currencies, schedules local reminders, and optionally queries Claude or Codex AI.",
   "kinds": [
     "overlay",
     "menu"
   ],
   "keepLoaded": true,
   "entryPoints": {
+    "shell": "shell.qml",
     "overlay": "Spotlight.qml",
     "menu": "Spotlight.qml"
   },

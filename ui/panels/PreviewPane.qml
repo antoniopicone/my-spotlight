@@ -45,7 +45,8 @@ Item {
         Text {
           anchors.fill: parent
           anchors.leftMargin: Style.space(8)
-          text: (modelData.icon || "") + "  " + modelData.title
+          text: (modelData.icon || "") + "  "
+            + (modelData.kind === "noop" ? I18n.t(modelData.title) : modelData.title)
           textFormat: Text.PlainText
           color: index === pane.folderIndex ? pane.accent : pane.foreground
           font.family: pane.fontFamily
@@ -265,7 +266,7 @@ Item {
       Text {
         anchors.centerIn: parent
         visible: picture.status === Image.Error
-        text: "Image could not be loaded"
+        text: I18n.t("Image could not be loaded")
         textFormat: Text.PlainText
         color: pane.foreground
         opacity: 0.4
@@ -296,7 +297,7 @@ Item {
       Text {
         anchors.centerIn: parent
         visible: !capture.hasContent
-        text: "No preview"
+        text: I18n.t("No preview")
         textFormat: Text.PlainText
         color: pane.foreground
         opacity: 0.4

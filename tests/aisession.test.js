@@ -18,7 +18,7 @@ const root = {
 };
 for (const name of ['resetFolders', 'leaveSettingsPanel', 'stopCurrencyProcess', 'stopPreviewProcess', 'resetView', 'updateCurrency', 'syncView', 'refreshPluginCommands',
     'rebuild', 'refreshSettings', 'refreshReminders', 'refreshToggleStates', 'resumeTour']) root[name] = noop;
-const context = vm.createContext({root, Query: require('../lib/Query.js'), Currency: require('../lib/Currency.js'),
+const context = vm.createContext({I18n: require('./i18n-stub.js'), root, Query: require('../lib/Query.js'), Currency: require('../lib/Currency.js'),
   WeatherIntent: require('../lib/WeatherIntent.js'), Web: require('../lib/Web.js'),
   Qt: {callLater: fn => fn()}, Util: {execArgv: argv => notifications.push(Array.from(argv))},
   tour: {started: false}, pointerGate: {reset: noop}, resultList: {positionViewAtBeginning: noop},
@@ -74,9 +74,8 @@ event('result', {result: {text: 'DNS answer', commands: [], artifacts: []}});
 assert.equal(root.aiResult.text, 'DNS answer');
 assert.equal(root.aiBusy, false);
 assert.equal(notifications.length, 1);
-assert.equal(notifications[0][0], 'omarchy');
+assert.equal(notifications[0][0], 'notify-send');
 assert.ok(notifications[0].includes('Spotlight answer is ready'));
-assert.deepEqual(notifications[0].slice(-6), ['--exec', 'omarchy-shell', 'shell', 'summon', root.pluginId, '{}']);
 event('result', {result: {text: 'Duplicate answer'}});
 assert.equal(notifications.length, 1, 'Only one completion toast per request');
 root.open('{}');

@@ -24,9 +24,9 @@ ColumnLayout {
     Layout.fillWidth: true
     implicitHeight: 300
     radius: 18
-    color: "#111d30"
+    color: Color.background
     border.width: 1
-    border.color: "#49607a"
+    border.color: Color.stroke
     clip: true
 
     Image {
@@ -43,9 +43,9 @@ ColumnLayout {
     Text {
       anchors.centerIn: parent
       visible: mapImage.status !== Image.Ready
-      text: mapImage.status === Image.Error ? "Map preview unavailable" : "Loading map…"
-      color: "#bbccdf"
-      font.family: "sans-serif"
+      text: mapImage.status === Image.Error ? I18n.t("Map preview unavailable") : I18n.t("Loading map…")
+      color: Color.secondary
+      font.family: Style.font.menuFamily
       font.pixelSize: Style.font.body
     }
 
@@ -60,9 +60,9 @@ ColumnLayout {
       width: Math.min(preview.width - 40, titleText.implicitWidth + 34)
       height: 44
       radius: 12
-      color: "#dc111c2d"
+      color: Color.fade(Color.background, 0.86)
       border.width: 1
-      border.color: "#52718d"
+      border.color: Color.stroke
 
       RowLayout {
         anchors.fill: parent
@@ -71,7 +71,7 @@ ColumnLayout {
         spacing: 8
         Text {
           text: "󰍎"
-          color: "#9fd6ff"
+          color: Color.accent
           font.family: map.chrome.fontFamily
           font.pixelSize: Style.font.subtitle + 2
         }
@@ -80,8 +80,8 @@ ColumnLayout {
           Layout.fillWidth: true
           text: map.artifact.title
           textFormat: Text.PlainText
-          color: "#f3f8ff"
-          font.family: "sans-serif"
+          color: Color.foreground
+          font.family: Style.font.menuFamily
           font.pixelSize: Style.font.subtitle
           font.bold: true
           elide: Text.ElideRight
@@ -105,9 +105,9 @@ ColumnLayout {
 
     TextButton {
       chrome: map.chrome
-      text: "Open in OpenStreetMap ↗"
-      color: "#bfe4ff"
-      font.family: "sans-serif"
+      text: I18n.t("Open in OpenStreetMap ↗")
+      color: Color.accent
+      font.family: Style.font.menuFamily
       onClicked: map.openRequested(map.openUrl)
     }
   }

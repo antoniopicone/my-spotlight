@@ -30,11 +30,11 @@ ArtifactCard {
       Layout.fillWidth: true
       ArtifactText {
         Layout.fillWidth: true
-        text: checklistCard.completed.length === checklistCard.artifact.items.length ? "All done" : "Your progress"
+        text: checklistCard.completed.length === checklistCard.artifact.items.length ? I18n.t("All done") : I18n.t("Your progress")
         font.weight: Font.DemiBold
       }
       ArtifactText {
-        text: checklistCard.completed.length + " of " + checklistCard.artifact.items.length + " completed"
+        text: I18n.t("%1 of %2 completed", checklistCard.completed.length, checklistCard.artifact.items.length)
         color: checklistCard.secondaryText
       }
     }
@@ -42,12 +42,12 @@ ArtifactCard {
       Layout.fillWidth: true
       implicitHeight: 6
       radius: 3
-      color: "#22ffffff"
+      color: Color.fade(Color.foreground, 0.13)
       Rectangle {
         width: parent.width * checklistCard.completed.length / checklistCard.artifact.items.length
         height: parent.height
         radius: 3
-        color: "#8bdcd2"
+        color: Color.green
         Behavior on width { NumberAnimation { duration: 140 } }
       }
     }
@@ -66,8 +66,8 @@ ArtifactCard {
         Layout.fillWidth: true
         implicitHeight: Math.max(30, details.implicitHeight) + 24
         radius: 12
-        color: activeFocus || pointer.containsMouse ? "#1cffffff" : "#0cffffff"
-        border.color: activeFocus ? "#a6d6ff" : "transparent"
+        color: activeFocus || pointer.containsMouse ? Color.fade(Color.foreground, 0.11) : Color.fade(Color.foreground, 0.05)
+        border.color: activeFocus ? Color.accent : "transparent"
         activeFocusOnTab: true
         Accessible.role: Accessible.CheckBox
         Accessible.name: modelData.title
@@ -85,13 +85,13 @@ ArtifactCard {
             Layout.preferredWidth: 26
             Layout.preferredHeight: 26
             radius: 13
-            color: task.done ? "#8bdcd2" : "transparent"
-            border.color: task.done ? "#8bdcd2" : "#7796b7"
+            color: task.done ? Color.green : "transparent"
+            border.color: task.done ? Color.green : Color.muted
             border.width: 1.5
             ArtifactText {
               anchors.centerIn: parent
               text: task.done ? "✓" : ""
-              color: "#183445"
+              color: Color.background
               font.weight: Font.Bold
             }
           }
@@ -104,7 +104,7 @@ ArtifactCard {
               text: task.modelData.title
               font.weight: Font.DemiBold
               font.strikeout: task.done
-              color: task.done ? checklistCard.mutedText : "#f2f7fc"
+              color: task.done ? checklistCard.mutedText : Color.foreground
             }
             ArtifactText {
               Layout.fillWidth: true
@@ -128,18 +128,18 @@ ArtifactCard {
     spacing: 8
     Pill {
       chrome: checklistCard.actionChrome
-      text: "Copy checklist"
+      text: I18n.t("Copy checklist")
       Accessible.role: Accessible.Button
       Accessible.name: text
       onClicked: checklistCard.copyRequested(checklistCard.copyText())
     }
     Pill {
       chrome: checklistCard.actionChrome
-      text: "Reset"
+      text: I18n.t("Reset")
       enabled: checklistCard.completed.length > 0
       opacity: enabled ? 1 : .4
       Accessible.role: Accessible.Button
-      Accessible.name: "Reset checklist progress"
+      Accessible.name: I18n.t("Reset checklist progress")
       onClicked: checklistCard.progressRequested([])
     }
   }

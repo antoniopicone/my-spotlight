@@ -63,8 +63,8 @@ test("fromPlugins keeps curated entries, skips itself and deduplicates plugin ID
     { id: "theme", name: "Theme Panel" }
   ]
   const entries = Commands.fromPlugins(plugins, "io.github.maajix.spotlight")
-  assert.deepEqual(entries.map(c => c.id), ["test.menu", "constructor", "theme", "test.panel"])
-  const panel = entries[3]
+  assert.deepEqual(entries.map(c => c.id), ["test.menu", "omarchy.emojis", "constructor", "theme", "test.panel"])
+  const panel = entries[4]
   assert.equal(panel.kind, "summon")
   assert.equal(panel.icon, "🧩")
   assert.equal(panel.image, undefined)
@@ -88,7 +88,7 @@ test("QML discovers plugins and dispatches plugin and appearance actions through
     rebuild: () => { rebuilds++ }, row: r => r,
     bumpUsage: () => {}, dismiss: () => { dismissed = true }
   }
-  const context = vm.createContext({ root, pluginsProc, pluginSummonProc, Commands,
+  const context = vm.createContext({ I18n: require('./i18n-stub.js'), root, pluginsProc, pluginSummonProc, Commands,
     Fuzzy: require("../lib/Fuzzy.js"), Frecency: require("../lib/Frecency.js"),
     Query: require("../lib/Query.js"), Util: { execArgv: argv => { executed = Array.from(argv) } } })
   for (const name of ["helperReply", "refreshPluginCommands", "loadPluginCommands", "commandRows", "activate"]) {
@@ -119,7 +119,7 @@ test("QML discovers plugins and dispatches plugin and appearance actions through
   assert.equal(root.pluginCommands.length, 0)
 
   for (const [title, picker] of [["Change Theme", "theme"],
-    ["Change Background", "background"], ["Change Font", "font"]]) {
+    ["Change Background", "background"]]) {
     dismissed = false
     root.rows = root.commandRows(title.toLowerCase(), false, false)
     assert.equal(root.rows[0].title, title)

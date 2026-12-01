@@ -49,15 +49,15 @@ FocusScope {
   signal finished(var patch)        // {} = persist nothing
 
   readonly property var presets: ["ALT + SPACE", "SUPER + SPACE", "CTRL + ALT + SPACE"]
-  readonly property var examples: [["firefox", "open an app"], ["f invoice", "find a file"], ["12*1.19", "calculate"],
-    ["5 km in mi", "convert units"], ["remind me tomorrow 9am standup", "set a reminder"], ["tr hallo welt en", "translate"]]
-  readonly property var titles: ["Welcome to Spotlight", "Choose your shortcut", "What should Spotlight search?", "Ask AI", "You're all set"]
+  readonly property var examples: [["firefox", I18n.t("open an app")], ["f invoice", I18n.t("find a file")], ["12*1.19", I18n.t("calculate")],
+    ["5 km in mi", I18n.t("convert units")], ["remind me tomorrow 9am standup", I18n.t("set a reminder")], ["tr hallo welt en", I18n.t("translate")]]
+  readonly property var titles: [I18n.t("Welcome to Spotlight"), I18n.t("Choose your shortcut"), I18n.t("What should Spotlight search?"), "Ask AI", I18n.t("You're all set")]
   readonly property var subtitles: [
-    "One search box for apps, files, your clipboard, quick calculations and the web. Five short steps, skip any of them.",
-    "This key combination opens Spotlight from anywhere. Pick a preset or press your own.",
-    "You can change all of this later under Spotlight Settings.",
-    "AI is optional. Each ai: request is sent to your selected provider only after you press Enter.",
-    "Open Spotlight and start typing. A few things to try:"
+    I18n.t("One search box for apps, files, your clipboard, quick calculations and the web. Five short steps, skip any of them."),
+    I18n.t("This key combination opens Spotlight from anywhere. Pick a preset or press your own."),
+    I18n.t("You can change all of this later under Spotlight Settings."),
+    I18n.t("AI is optional. Each ai: request is sent to your selected provider only after you press Enter."),
+    I18n.t("Open Spotlight and start typing. A few things to try:")
   ]
   readonly property bool sameAsCurrent: selected !== "" && selected === currentBinding
   readonly property bool occupied: selected !== "" && selected !== currentBinding
@@ -65,20 +65,20 @@ FocusScope {
   readonly property string owner: occupied ? String(boundChords[selected]) : ""
   readonly property string shownChord: selected !== "" ? selected : currentBinding
   readonly property string chordCaption: selected === ""
-      ? (currentBinding ? "Your current shortcut" : "Spotlight has no shortcut yet. Pick one below.")
-      : sameAsCurrent ? "This is already your shortcut."
-      : occupied ? (owner ? "Currently opens " + owner : "Already assigned") + ". Spotlight will take it over."
-      : "Free to use."
-  readonly property string primaryText: step === 0 ? "Get started"
-      : step === 1 ? (selected === "" ? (singleStep ? "Done" : "Continue") : occupied ? "Replace and set" : "Set shortcut")
-      : step < 4 ? "Continue" : "Finish"
+      ? (currentBinding ? I18n.t("Your current shortcut") : I18n.t("Spotlight has no shortcut yet. Pick one below."))
+      : sameAsCurrent ? I18n.t("This is already your shortcut.")
+      : occupied ? (owner ? I18n.t("Currently opens ") + owner : I18n.t("Already assigned")) + I18n.t(". Spotlight will take it over.")
+      : I18n.t("Free to use.")
+  readonly property string primaryText: step === 0 ? I18n.t("Get started")
+      : step === 1 ? (selected === "" ? (singleStep ? I18n.t("Done") : I18n.t("Continue")) : occupied ? I18n.t("Replace and set") : I18n.t("Set shortcut"))
+      : step < 4 ? I18n.t("Continue") : I18n.t("Finish")
   readonly property bool primaryEnabled: step === 2 ? currencyCodeField.valid
       : step !== 1 || (!sameAsCurrent && bindingState !== "busy")
-  readonly property string statusText: bindingState === "busy" ? "Saving..."
-      : bindingState === "ok" ? "Shortcut set to " + currentBinding
-      : bindingState === "reverted" ? (currentBinding ? "Restored " + currentBinding : "Shortcut removed")
-      : bindingState === "reloadError" ? "Shortcut saved, but Hyprland could not reload it."
-      : bindingState === "error" ? "Could not write the shortcut. Edit ~/.config/hypr/bindings.lua by hand." : ""
+  readonly property string statusText: bindingState === "busy" ? I18n.t("Saving...")
+      : bindingState === "ok" ? I18n.t("Shortcut set to ") + currentBinding
+      : bindingState === "reverted" ? (currentBinding ? I18n.t("Restored ") + currentBinding : I18n.t("Shortcut removed"))
+      : bindingState === "reloadError" ? I18n.t("Shortcut saved, but Hyprland could not reload it.")
+      : bindingState === "error" ? I18n.t("Could not write the shortcut. Edit ~/.config/hypr/hyprland.conf by hand.") : ""
 
   // palette
   // The shared pieces (SettingRow, ChoiceMenu, Pill, ...) read their colours
@@ -138,9 +138,9 @@ FocusScope {
   }
 
   function chipCaption(chord) {
-    if (chord === currentBinding) return "current"
+    if (chord === currentBinding) return I18n.t("current")
     if (Object.prototype.hasOwnProperty.call(boundChords, chord)) return String(boundChords[chord])
-    if (chord === "ALT + SPACE") return "recommended"
+    if (chord === "ALT + SPACE") return I18n.t("recommended")
     return ""
   }
 
@@ -273,7 +273,7 @@ FocusScope {
       TextButton {
         id: skipBtn
         chrome: tour.chrome
-        text: "Skip tour"
+        text: I18n.t("Skip tour")
         opacity: tour.step < 4 ? 1 : 0
         enabled: tour.step < 4
         onClicked: tour.skip()
@@ -329,20 +329,20 @@ FocusScope {
 
         Feature {
           glyph: "󰍉"
-          title: "Search everything"
-          description: "Find apps, windows, files, clipboard entries and commands from a single search box."
+          title: I18n.t("Search everything")
+          description: I18n.t("Find apps, windows, files, clipboard entries and commands from a single search box.")
         }
 
         Feature {
           glyph: "󰃬"
-          title: "Get answers inline"
-          description: "Calculate, convert units, set reminders, translate text or search the web without opening anything."
+          title: I18n.t("Get answers inline")
+          description: I18n.t("Calculate, convert units, set reminders, translate text or search the web without opening anything.")
         }
 
         Feature {
           glyph: "󰌌"
-          title: "Keyboard first"
-          description: "Enter opens the result, Ctrl + Enter runs the secondary action, Tab completes, Esc closes."
+          title: I18n.t("Keyboard first")
+          description: I18n.t("Enter opens the result, Ctrl + Enter runs the secondary action, Tab completes, Esc closes.")
         }
       }
 
@@ -424,7 +424,7 @@ FocusScope {
 
               Text {
                 Layout.fillWidth: true
-                text: recorder.activeFocus ? "Press your shortcut" : "Click here to record a shortcut"
+                text: recorder.activeFocus ? I18n.t("Press your shortcut") : I18n.t("Click here to record a shortcut")
                 color: tour.foreground
                 font.family: tour.fontFamily
                 font.pixelSize: Style.font.subtitle
@@ -434,8 +434,8 @@ FocusScope {
               Text {
                 Layout.fillWidth: true
                 text: recorder.activeFocus
-                  ? "Listening. If nothing happens, Hyprland already uses that combination."
-                  : "Or pick a preset below."
+                  ? I18n.t("Listening. If nothing happens, Hyprland already uses that combination.")
+                  : I18n.t("Or pick a preset below.")
                 color: tour.dim
                 font.family: tour.fontFamily
                 font.pixelSize: Style.font.caption
@@ -446,7 +446,7 @@ FocusScope {
             TextButton {
               chrome: tour.chrome
               visible: tour.selected !== ""
-              text: "Clear"
+              text: I18n.t("Clear")
               // Clear hides itself, so it must not keep the focus it may hold.
               onClicked: { tour.selected = ""; recorder.forceActiveFocus() }
             }
@@ -454,7 +454,7 @@ FocusScope {
         }
 
         Text {
-          text: "Presets"
+          text: I18n.t("Presets")
           color: tour.dim
           font.family: tour.fontFamily
           font.pixelSize: Style.font.caption
@@ -499,7 +499,7 @@ FocusScope {
             id: undoBtn
             chrome: tour.chrome
             visible: tour.bindingManaged && tour.bindingState !== "busy"
-            text: tour.bindingState === "ok" || tour.previousBinding === "" ? "Undo" : "Restore " + tour.previousBinding
+            text: tour.bindingState === "ok" || tour.previousBinding === "" ? I18n.t("Undo") : I18n.t("Restore ") + tour.previousBinding
             onClicked: tour.revertRequested()
           }
         }
@@ -512,16 +512,16 @@ FocusScope {
         SettingRow {
           chrome: tour.chrome
           glyph: "󰉋"
-          title: "Files and folders"
-          description: "Find files in your home directory by name."
+          title: I18n.t("Files and folders")
+          description: I18n.t("Find files in your home directory by name.")
           checked: tour.draft.fileSearch === true
           onToggled: tour.set("fileSearch", !tour.draft.fileSearch)
 
           SubToggle {
             chrome: tour.chrome
             enabled: tour.draft.fileSearch === true
-            text: "Include files in every search"
-            description: "When off, files only appear after you type f, f: or a path."
+            text: I18n.t("Include files in every search")
+            description: I18n.t("When off, files only appear after you type f, f: or a path.")
             checked: tour.draft.fileSearchAlways === true
             onToggled: tour.set("fileSearchAlways", !tour.draft.fileSearchAlways)
           }
@@ -530,8 +530,8 @@ FocusScope {
         SettingRow {
           chrome: tour.chrome
           glyph: "󰅌"
-          title: "Clipboard history"
-          description: "Search what you copied earlier and copy it again with Enter."
+          title: I18n.t("Clipboard history")
+          description: I18n.t("Search what you copied earlier and copy it again with Enter.")
           checked: tour.draft.clipboardSearch === true
           onToggled: tour.set("clipboardSearch", !tour.draft.clipboardSearch)
         }
@@ -539,10 +539,10 @@ FocusScope {
         SettingRow {
           chrome: tour.chrome
           glyph: "󱐋"
-          title: "Search suggestions"
-          description: "Complete your query while you type. Queries are sent to "
+          title: I18n.t("Search suggestions")
+          description: I18n.t("Complete your query while you type. Queries are sent to ")
             + (tour.draft.searchEngine === "kagi" ? "Kagi" : "Google")
-            + ", so this is off by default."
+            + I18n.t(", so this is off by default.")
           checked: tour.draft.webSuggestions === true
           onToggled: tour.set("webSuggestions", !tour.draft.webSuggestions)
         }
@@ -551,8 +551,8 @@ FocusScope {
           chrome: tour.chrome
           glyph: "󰖟"
           switchable: false
-          title: "Web search engine"
-          description: "Where the web search result opens when you press Enter, and which provider answers search suggestions."
+          title: I18n.t("Web search engine")
+          description: I18n.t("Where the web search result opens when you press Enter, and which provider answers search suggestions.")
 
           trailing: ChoiceMenu {
             chrome: tour.chrome
@@ -565,8 +565,8 @@ FocusScope {
         SettingRow {
           chrome: tour.chrome
           glyph: "󰑤"
-          title: "Currency rates"
-          description: "Fetch rates from Frankfurter for complete currency queries."
+          title: I18n.t("Currency rates")
+          description: I18n.t("Fetch rates from Frankfurter for complete currency queries.")
           checked: tour.draft.currencyRates !== false
           onToggled: tour.set("currencyRates", !tour.draft.currencyRates)
         }
@@ -575,10 +575,10 @@ FocusScope {
           chrome: tour.chrome
           glyph: "󰑤"
           switchable: false
-          title: "Default currency"
+          title: I18n.t("Default currency")
           description: currencyCodeField.valid
-            ? "Type a 3-letter currency code, or leave blank. Explicit targets take priority."
-            : "Enter a supported 3-letter currency code, or clear the field."
+            ? I18n.t("Type a 3-letter currency code, or leave blank. Explicit targets take priority.")
+            : I18n.t("Enter a supported 3-letter currency code, or clear the field.")
 
           trailing: CurrencyField {
             id: currencyCodeField
@@ -592,8 +592,8 @@ FocusScope {
         SettingRow {
           chrome: tour.chrome
           glyph: "󰧐"
-          title: "Learn from your choices"
-          description: "Results you pick often move up over time. Nothing leaves this machine."
+          title: I18n.t("Learn from your choices")
+          description: I18n.t("Results you pick often move up over time. Nothing leaves this machine.")
           checked: tour.draft.learningEnabled === true
           onToggled: tour.set("learningEnabled", !tour.draft.learningEnabled)
         }
@@ -601,7 +601,7 @@ FocusScope {
         Text {
           Layout.fillWidth: true
           Layout.topMargin: Style.space(2)
-          text: "Apps, windows and commands are always included."
+          text: I18n.t("Apps, windows and commands are always included.")
           color: tour.dim
           font.family: tour.fontFamily
           font.pixelSize: Style.font.caption
@@ -632,8 +632,8 @@ FocusScope {
 
         Text {
           Layout.fillWidth: true
-          text: tour.currentBinding !== "" ? "opens Spotlight from anywhere"
-                                           : "Set one any time in Spotlight Settings."
+          text: tour.currentBinding !== "" ? I18n.t("opens Spotlight from anywhere")
+                                           : I18n.t("Set one any time in Spotlight Settings.")
           color: tour.dim
           font.family: tour.fontFamily
           font.pixelSize: Style.font.caption
@@ -687,7 +687,7 @@ FocusScope {
       Pill {
         chrome: tour.chrome
         visible: !tour.singleStep && tour.step > 0
-        text: "󰁍  Back"
+        text: I18n.t("󰁍  Back")
         onClicked: tour.back()
       }
 

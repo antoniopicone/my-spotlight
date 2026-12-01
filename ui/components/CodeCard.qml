@@ -9,7 +9,7 @@ Rectangle {
   property string label: "terminal"
   signal copyRequested(string value)
   radius: Style.space(8)
-  color: "#171b20"
+  color: Color.card
   border.width: 1
   border.color: card.chrome.lineFocus
   implicitHeight: contents.implicitHeight + Style.space(22)
@@ -27,27 +27,27 @@ Rectangle {
         Layout.fillWidth: true
         text: "󰆍  " + card.label
         textFormat: Text.PlainText
-        color: "#b5bac1"
-        font.family: "monospace"
+        color: Color.muted
+        font.family: Style.font.family
         font.pixelSize: Style.font.caption
       }
       Rectangle {
         implicitWidth: actionLabel.implicitWidth + Style.space(16)
         implicitHeight: Style.space(26)
         radius: Style.space(5)
-        color: actionMouse.containsMouse || activeFocus ? "#303844" : "#222a34"
+        color: actionMouse.containsMouse || activeFocus ? Color.cardHover : Color.card
         border.width: 1
         border.color: card.chrome.lineFocus
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
-        Accessible.name: "Copy command"
+        Accessible.name: I18n.t("Copy command")
         Keys.onSpacePressed: card.copyRequested(card.code)
         Keys.onReturnPressed: card.copyRequested(card.code)
         Text {
           id: actionLabel
           anchors.centerIn: parent
-          text: "󰆏  Copy"
-          color: "#c3d7e9"
+          text: I18n.t("󰆏  Copy")
+          color: Color.secondary
           font.family: card.chrome.fontFamily
           font.pixelSize: Style.font.caption
         }
@@ -69,8 +69,8 @@ Rectangle {
       readOnly: true
       selectByMouse: true
       wrapMode: TextEdit.WrapAnywhere
-      color: "#dce4e8"
-      font.family: "monospace"
+      color: Color.foreground
+      font.family: Style.font.family
       font.pixelSize: Style.font.body
     }
   }

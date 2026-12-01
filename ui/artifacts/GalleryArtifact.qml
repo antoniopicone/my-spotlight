@@ -27,8 +27,8 @@ ArtifactCard {
         Layout.fillHeight: true
         implicitHeight: details.implicitHeight + 28
         radius: 16
-        color: "#12ffffff"
-        border.color: "#20ffffff"
+        color: Color.fade(Color.foreground, 0.07)
+        border.color: Color.fade(Color.foreground, 0.13)
         ColumnLayout {
           id: details
           anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
@@ -37,7 +37,7 @@ ArtifactCard {
             Layout.fillWidth: true
             implicitHeight: Math.round(width * 0.75)
             radius: 12
-            color: "#152437"
+            color: Color.background
             clip: true
             Image {
               id: picture
@@ -69,7 +69,7 @@ ArtifactCard {
               horizontalAlignment: Text.AlignHCenter
               verticalAlignment: Text.AlignVCenter
               visible: picture.status !== Image.Ready
-              text: tile.modelData.error || (picture.status === Image.Loading ? "Loading preview…" : "Preview unavailable")
+              text: tile.modelData.error || (picture.status === Image.Loading ? I18n.t("Loading preview…") : I18n.t("Preview unavailable"))
               color: gallery.mutedText
             }
           }
@@ -80,26 +80,26 @@ ArtifactCard {
             spacing: 8
             Pill {
               chrome: gallery.actionChrome
-              text: "Save"
+              text: I18n.t("Save")
               enabled: tile.ready && !gallery.actionBusy
               opacity: enabled ? 1 : 0.45
               Accessible.role: Accessible.Button
-              Accessible.name: "Save " + tile.modelData.title
+              Accessible.name: I18n.t("Save ") + tile.modelData.title
               onClicked: gallery.imageActionRequested(tile.modelData.id, "save")
             }
             Pill {
               chrome: gallery.actionChrome
-              text: "Apply"
+              text: I18n.t("Apply")
               enabled: tile.ready && !gallery.actionBusy
               opacity: enabled ? 1 : 0.45
               Accessible.role: Accessible.Button
-              Accessible.name: "Apply " + tile.modelData.title + " as wallpaper"
+              Accessible.name: I18n.t("Apply ") + tile.modelData.title + I18n.t(" as wallpaper")
               onClicked: gallery.imageActionRequested(tile.modelData.id, "apply")
             }
             TextButton {
               chrome: gallery.actionChrome
-              text: "Source ↗"
-              font.family: "sans-serif"
+              text: I18n.t("Source ↗")
+              font.family: Style.font.menuFamily
               onClicked: gallery.openRequested(tile.modelData.sourceUrl)
             }
           }
@@ -116,7 +116,7 @@ ArtifactCard {
   }
   ArtifactText {
     Layout.fillWidth: true
-    text: "Save keeps a copy in Pictures/Spotlight. Apply saves it and changes your wallpaper. Check the source license before reuse."
+    text: I18n.t("Save keeps a copy in Pictures/Spotlight. Apply saves it and changes your wallpaper. Check the source license before reuse.")
     color: gallery.mutedText
     font.pixelSize: Style.font.caption + 1
   }

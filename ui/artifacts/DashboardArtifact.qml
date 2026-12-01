@@ -6,7 +6,7 @@ import "../components"
 ArtifactCard {
   id: dashboardCard
   glyph: "󰍛"
-  subtitle: "Measured locally · snapshot, not live monitoring"
+  subtitle: I18n.t("Measured locally · snapshot, not live monitoring")
   retrievedAt: artifact.retrievedAt
   function bytes(value) {
     var units = ["B", "KiB", "MiB", "GiB", "TiB"], index = 0
@@ -26,13 +26,13 @@ ArtifactCard {
         Layout.fillWidth: true
         implicitHeight: 142
         radius: 16
-        color: "#12ffffff"
-        border.color: "#18ffffff"
+        color: Color.fade(Color.foreground, 0.07)
+        border.color: Color.fade(Color.foreground, 0.09)
         ColumnLayout {
           anchors { fill: parent; margins: 16 }
           spacing: 8
           ArtifactText {
-            text: parent.parent.modelData === "cpu" ? "CPU" : "MEMORY"
+            text: parent.parent.modelData === "cpu" ? "CPU" : I18n.t("MEMORY")
             color: dashboardCard.mutedText
             font.pixelSize: Style.font.caption
             font.weight: Font.DemiBold
@@ -46,8 +46,8 @@ ArtifactCard {
           }
           ArtifactText {
             Layout.fillWidth: true
-            text: parent.parent.modelData === "cpu" ? parent.parent.metric.cores + " logical CPUs · 200 ms sample"
-              : dashboardCard.bytes(parent.parent.metric.available) + " available of " + dashboardCard.bytes(parent.parent.metric.total)
+            text: parent.parent.modelData === "cpu" ? parent.parent.metric.cores + I18n.t(" logical CPUs · 200 ms sample")
+              : dashboardCard.bytes(parent.parent.metric.available) + I18n.t(" available of ") + dashboardCard.bytes(parent.parent.metric.total)
             color: dashboardCard.secondaryText
             font.pixelSize: Style.font.caption + 1
           }
@@ -70,23 +70,23 @@ ArtifactCard {
         RowLayout {
           Layout.fillWidth: true
           ArtifactText { Layout.fillWidth: true; text: modelData.label; font.weight: Font.DemiBold }
-          ArtifactText { text: Math.round(100 * modelData.used / modelData.total) + "% used"; color: dashboardCard.secondaryText }
+          ArtifactText { text: Math.round(100 * modelData.used / modelData.total) + I18n.t("% used"); color: dashboardCard.secondaryText }
         }
         Rectangle {
           Layout.fillWidth: true
           implicitHeight: 8
           radius: 4
-          color: "#20ffffff"
+          color: Color.fade(Color.foreground, 0.13)
           Rectangle {
             width: parent.width * modelData.used / modelData.total
             height: parent.height
             radius: 4
-            color: modelData.used / modelData.total > .9 ? "#f3bd79" : "#9bd2ff"
+            color: modelData.used / modelData.total > .9 ? Color.orange : Color.accent
           }
         }
         ArtifactText {
           Layout.fillWidth: true
-          text: dashboardCard.bytes(modelData.used) + " used of " + dashboardCard.bytes(modelData.total)
+          text: dashboardCard.bytes(modelData.used) + I18n.t(" used of ") + dashboardCard.bytes(modelData.total)
             + " · " + dashboardCard.bytes(modelData.available) + " available"
           color: dashboardCard.secondaryText
         }
@@ -100,7 +100,7 @@ ArtifactCard {
     spacing: 10
     ArtifactText {
       Layout.fillWidth: true
-      text: "LARGEST HOME FOLDERS" + (dashboardCard.artifact.foldersPartial ? " · PARTIAL SCAN" : "")
+      text: I18n.t("LARGEST HOME FOLDERS") + (dashboardCard.artifact.foldersPartial ? I18n.t(" · PARTIAL SCAN") : "")
       color: dashboardCard.mutedText
       font.pixelSize: Style.font.caption
       font.weight: Font.DemiBold
@@ -115,12 +115,12 @@ ArtifactCard {
           Layout.fillWidth: true
           implicitHeight: 6
           radius: 3
-          color: "#16ffffff"
+          color: Color.fade(Color.foreground, 0.09)
           Rectangle {
             width: parent.width * modelData.bytes / Math.max(1, dashboardCard.artifact.folders[0].bytes)
             height: parent.height
             radius: 3
-            color: "#8bdcd2"
+            color: Color.green
           }
         }
         ArtifactText { Layout.preferredWidth: 95; text: dashboardCard.bytes(modelData.bytes); horizontalAlignment: Text.AlignRight; color: dashboardCard.secondaryText }
@@ -128,7 +128,7 @@ ArtifactCard {
     }
     ArtifactText {
       Layout.fillWidth: true
-      text: "Sizes include hidden folders. A partial scan may omit larger folders not reached within three seconds."
+      text: I18n.t("Sizes include hidden folders. A partial scan may omit larger folders not reached within three seconds.")
       color: dashboardCard.mutedText
       font.pixelSize: Style.font.caption + 1
     }
@@ -146,24 +146,24 @@ ArtifactCard {
         Layout.fillWidth: true
         implicitHeight: serviceText.implicitHeight + 24
         radius: 12
-        color: "#0cffffff"
+        color: Color.fade(Color.foreground, 0.05)
         ColumnLayout {
           id: serviceText
           anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
           spacing: 6
           RowLayout {
             Layout.fillWidth: true
-            ArtifactText { Layout.fillWidth: true; text: modelData.scope === "system" ? "System services" : "User services"; font.weight: Font.DemiBold }
+            ArtifactText { Layout.fillWidth: true; text: modelData.scope === "system" ? I18n.t("System services") : I18n.t("User services"); font.weight: Font.DemiBold }
             ArtifactText {
-              text: modelData.active + " active · " + modelData.failed + " failed" + (modelData.partial ? " · partial list" : "")
-              color: modelData.failed ? "#ffd195" : "#8bdcd2"
+              text: modelData.active + I18n.t(" active · ") + modelData.failed + " failed" + (modelData.partial ? I18n.t(" · partial list") : "")
+              color: modelData.failed ? Color.orange : Color.green
             }
           }
           ArtifactText {
             Layout.fillWidth: true
             visible: text !== ""
             text: modelData.failedNames.join(" · ")
-            color: "#ffd195"
+            color: Color.orange
           }
         }
       }
@@ -176,12 +176,12 @@ ArtifactCard {
       required property string modelData
       Layout.fillWidth: true
       text: modelData
-      color: "#ffd195"
+      color: Color.orange
     }
   }
   Pill {
     chrome: dashboardCard.actionChrome
-    text: "Copy snapshot"
+    text: I18n.t("Copy snapshot")
     Accessible.role: Accessible.Button
     Accessible.name: text
     onClicked: dashboardCard.copyRequested(JSON.stringify(dashboardCard.artifact, null, 2))

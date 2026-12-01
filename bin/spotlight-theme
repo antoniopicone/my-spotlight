@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+"""Print the active desktop theme as one JSON object of Spotlight style tokens.
+
+Later layers win:
+  1. built-in fallback (neutral dark / light, following color-scheme)
+  2. fonts from the GNOME interface settings
+  3. Hyprland decoration options (rounding, border, shadow)
+  4. the active macish / Omarchy theme: colors.toml and shell.toml
+  5. for the Segnale themes, the macish shell's own Theme.qml, which is what
+     the bar, launcher and panels are really painted with
+
+Colors are "#RRGGBB" or "#AARRGGBB", the two forms QML reads. A missing or
+broken source is skipped, never an error.
+"""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tomllib
+
+MAX_BYTES = 256 * 1024
+
+FALLBACK = {
+    True: {
+        "background": "#1e1e22", "foreground": "#f5f5f7", "muted": "#a1a1a6",
+        "accent": "#0a84ff", "onAccent": "#ffffff", "card": "#2c2c2e",
+        "cardHover": "#3a3a3c", "stroke": "#24f5f5f7", "urgent": "#ff453a",
+    },
+    False: {
+        "background": "#f2f2f7", "foreground": "#1d1d1f", "muted": "#6e6e73",
+        "accent": "#007aff", "onAccent": "#ffffff", "card": "#ffffff",
+        "cardHover": "#e5e5ea", "stroke": "#241d1d1f", "urgent": "#ff3b30",
+    },
+}
+
+HUES = {
+    True: {
+        "blue": "#6fa0d8", "magenta": "#b58bd0", "cyan": "#5fb3b3",
+        "green": "#7fb069", "yellow": "#e8b84a", "orange": "#d98a4e",
+    },
+    False: {
+        "blue": "#2f6fb0", "magenta": "#8a5aab", "cyan": "#2b8585",
+        "green": "#3f7d2c", "yellow": "#946c00", "orange": "#b35c14",
+    },
+}
+
+
+def read_text(path):
+    try:
+        with open(path, "rb") as handle:
+            return handle.read(MAX_BYTES).decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
+def read_toml(path):
+    try:
+        return tomllib.loads(read_text(path))
+    except tomllib.TOMLDecodeError:
+        return {}
+
+
+def run(argv):
+    try:
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=1)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
+def hex_color(r, g, b, a=1.0):
+    r, g, b, a = (max(0, min(255, round(v))) for v in (r, g, b, a * 255))
+    body = f"{r:02x}{g:02x}{b:02x}"
+    return f"#{body}" if a == 255 else f"#{a:02x}{body}"
+
+
+def parse_color(value):
+    """A theme file's color in QML form, or None."""
+    text = str(value).strip().strip('"').strip()
+    if text == "transparent":
+        return "#00000000"
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", text):
+        return text.lower()
+    match = re.fullmatch(r"Qt\.rgba\(([^)]*)\)", text)
+    if match:
+        try:
+            parts = [float(p) for p in match.group(1).split(",")]
+        except ValueError:
+            return None
+        if len(parts) != 4:
+            return None
+        return hex_color(parts[0] * 255, parts[1] * 255, parts[2] * 255, parts[3])
+    # Hyprland's config form: rgba(rrggbbaa) / rgb(rrggbb)
+    match = re.fullmatch(r"rgba?\(([0-9a-fA-F]{6})([0-9a-fA-F]{2})?\)", text)
+    if match:
+        alpha = match.group(2)
+        return f"#{(alpha or '') if alpha != 'ff' else ''}{match.group(1)}".lower()
+    return None
+
+
+def split_color(color):
+    """(r, g, b, a) of a QML hex color, alpha in 0..1."""
+    body = color[1:]
+    alpha = 1.0
+    if len(body) == 8:
+        alpha, body = int(body[:2], 16) / 255, body[2:]
+    return (*(int(body[i:i + 2], 16) for i in (0, 2, 4)), alpha)
+
+
+def with_alpha(color, alpha):
+    r, g, b, a = split_color(color)
+    return hex_color(r, g, b, a * alpha)
+
+
+def mix(first, second, amount):
+    a, b = split_color(first), split_color(second)
+    return hex_color(*(a[i] + (b[i] - a[i]) * amount for i in range(3)))
+
+
+def luminance(color):
+    r, g, b, _ = split_color(color)
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+
+
+def number(value, low, high):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return max(low, min(high, value))
+
+
+def font_family(description):
+    """'Geist Mono 10' (a GNOME font description) without its size."""
+    name = re.sub(r"\s+\d+(\.\d+)?$", "", str(description).strip().strip("'"))
+    return name.strip()
+
+
+def hypr_option(name):
+    try:
+        data = json.loads(run(["hyprctl", "getoption", name, "-j"]))
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def gradient_color(option):
+    """First stop of a Hyprland gradient ('99ffffff 0deg', AARRGGBB)."""
+    words = str(option.get("gradient", "")).split()
+    if not words or not re.fullmatch(r"[0-9a-fA-F]{8}", words[0]):
+        return None
+    stop = words[0].lower()
+    return f"#{stop[2:]}" if stop.startswith("ff") else f"#{stop}"
+
+
+def hyprland_tokens():
+    tokens = {}
+    rounding = number(hypr_option("decoration:rounding").get("int"), 0, 40)
+    if rounding is not None:
+        tokens.update(radius=rounding, rowRadius=round(rounding * 2 / 3),
+                      cardRadius=rounding)
+    width = number(hypr_option("general:border_size").get("int"), 0, 8)
+    if width is not None:
+        tokens["borderWidth"] = width
+    border = gradient_color(hypr_option("general:col.active_border"))
+    if border:
+        tokens["border"] = border
+    if hypr_option("decoration:shadow:enabled").get("bool"):
+        color = gradient_color(hypr_option("decoration:shadow:color"))
+        blur = number(hypr_option("decoration:shadow:range").get("int"), 0, 100)
+        offset = hypr_option("decoration:shadow:offset").get("vec2")
+        if color and blur is not None:
+            tokens["shadow"] = {
+                "color": color, "blur": blur, "hard": False,
+                "x": offset[0] if isinstance(offset, list) else 0,
+                "y": offset[1] if isinstance(offset, list) else 0,
+            }
+    return tokens
+
+
+def theme_dir(home, state_home, config_home):
+    for directory, name_file in (
+        (state_home / "macish/current/theme", state_home / "macish/current/theme.name"),
+        (config_home / "omarchy/current/theme", config_home / "omarchy/current/theme.name"),
+    ):
+        if (directory / "colors.toml").is_file():
+            name = read_text(name_file).strip()
+            if not name:
+                # Omarchy links `theme` to themes/<name>.
+                name = directory.resolve().name
+            return directory, name
+    return None, ""
+
+
+def color_file_tokens(colors, shell, dark):
+    def pick(source, key):
+        return parse_color(source.get(key, "")) if key in source else None
+
+    tokens = {}
+    background = pick(colors, "background")
+    foreground = pick(colors, "foreground")
+    if not background or not foreground:
+        return tokens
+    card = pick(colors, "lighter_background") or mix(background, foreground, 0.06)
+    accent = pick(colors, "accent") or foreground
+    tokens.update(
+        background=background, foreground=foreground, card=card, accent=accent,
+        onAccent=background,
+        muted=pick(colors, "dark_foreground") or mix(foreground, background, 0.4),
+        cardHover=pick(colors, "selection") or mix(background, foreground, 0.12),
+        stroke=with_alpha(foreground, 0.12),
+    )
+    # Some palettes name a "dim" foreground too faint to read.
+    if abs(luminance(tokens["muted"]) - luminance(background)) < 0.3:
+        tokens["muted"] = mix(foreground, background, 0.35)
+    red = pick(colors, "red")
+    if red:
+        tokens["urgent"] = red
+    for hue in HUES[dark]:
+        value = pick(colors, hue)
+        if value:
+            tokens[hue] = value
+
+    # shell.toml describes the shell's own launcher: the closest surface to us.
+    surface = shell.get("launcher") or shell.get("menu") or {}
+    if isinstance(surface, dict):
+        base = pick(surface, "background")
+        if base:
+            tokens["background"] = base
+        alpha = number(surface.get("background-alpha"), 0, 1)
+        if alpha is not None:
+            tokens["backgroundAlpha"] = alpha
+        scrim = pick(surface, "scrim")
+        scrim_alpha = number(surface.get("scrim-alpha"), 0, 1)
+        if scrim and scrim_alpha is not None:
+            tokens.update(scrim=scrim, scrimAlpha=scrim_alpha)
+        selected = pick(surface, "selected-background")
+        selected_alpha = number(surface.get("selected-background-alpha"), 0, 1)
+        if selected and selected_alpha is not None:
+            tokens["selected"] = with_alpha(selected, selected_alpha)
+        text = pick(surface, "selected-text")
+        if text:
+            tokens["selectedText"] = text
+    return tokens
+
+
+def qml_object(source, name):
+    match = re.search(r"readonly property var " + name + r": \(\{(.*?)\}\)", source, re.S)
+    if not match:
+        return {}
+    pairs = re.findall(r'(\w+):\s*(Qt\.rgba\([^)]*\)|"[^"]*"|\w+)', match.group(1))
+    return {key: value.strip('"') for key, value in pairs}
+
+
+def segnale_tokens(source, dark):
+    palette = qml_object(source, "night" if dark else "day")
+    names = {
+        "background": "panel", "foreground": "text", "muted": "dim",
+        "accent": "signal", "onAccent": "onSignal", "card": "card",
+        "cardHover": "cardHi", "stroke": "stroke", "urgent": "danger",
+        "green": "good",
+    }
+    tokens = {}
+    for token, key in names.items():
+        color = parse_color(palette.get(key, ""))
+        if color:
+            tokens[token] = color
+    if not {"background", "foreground", "accent"} <= tokens.keys():
+        return {}
+    stroke = tokens.get("stroke", with_alpha(tokens["foreground"], 0.12))
+    # Flat opaque surfaces, no scrim, selection as a raised card.
+    tokens.update(
+        backgroundAlpha=1, scrimAlpha=0, border=stroke, borderWidth=1,
+        selected=tokens.get("cardHover", with_alpha(tokens["foreground"], 0.08)),
+        selectedText=tokens["foreground"], signature=True,
+        labelUppercase=True, labelSpacing=0.9,
+    )
+
+    def prop(kind, name):
+        value = r'"([^"]+)"' if kind == "string" else r"(\d+)"
+        match = re.search(rf"readonly property {kind} {name}:\s*{value}", source)
+        return match.group(1) if match else None
+
+    for token, name in (("fontFamily", "fontFamily"), ("monoFamily", "mono")):
+        if prop("string", name):
+            tokens[token] = prop("string", name)
+    panel, card = prop("int", "radiusPanel"), prop("int", "radiusCard")
+    if panel:
+        tokens["radius"] = int(panel)
+    if card:
+        # The launcher rounds its rows 2px tighter than its cards.
+        tokens.update(cardRadius=int(card), rowRadius=max(0, int(card) - 2))
+    shadow = parse_color(palette.get("shadow", ""))
+    if shadow:
+        # Glass.qml: either a flat sheet 8px down-right, or a soft halo.
+        hard = palette.get("hardShadow") == "true"
+        tokens["shadow"] = {
+            "color": shadow, "hard": hard, "blur": 0 if hard else 40,
+            "x": 8 if hard else 0, "y": 8 if hard else 16,
+        }
+    return tokens
+
+
+def resolve(env=None):
+    env = os.environ if env is None else env
+    home = Path(env.get("HOME") or Path.home())
+    config_home = Path(env.get("XDG_CONFIG_HOME") or home / ".config")
+    state_home = Path(env.get("XDG_STATE_HOME") or home / ".local/state")
+
+    directory, name = theme_dir(home, state_home, config_home)
+    colors = read_toml(directory / "colors.toml") if directory else {}
+    shell = read_toml(directory / "shell.toml") if directory else {}
+    segnale = re.sub(r"[\s_]+", "-", name.lower()).startswith("segnale")
+
+    # A hand-written ~/.config/spotlight/theme pins dark or light.
+    pinned = read_text(config_home / "spotlight/theme").strip().lower()
+    scheme = run(["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"])
+    if pinned in ("dark", "light"):
+        dark = pinned == "dark"
+    elif segnale or not colors:
+        # Theme.qml reads "default" as light; with no theme at all, stay dark.
+        dark = "prefer-dark" in scheme if segnale and scheme else "light" not in scheme
+    elif colors.get("mode") in ("dark", "light"):
+        dark = colors["mode"] == "dark"
+    else:
+        background = parse_color(colors.get("background", ""))
+        dark = luminance(background) < 0.5 if background else True
+
+    tokens = {
+        "name": name, **FALLBACK[dark], **HUES[dark],
+        "fontFamily": "Adwaita Sans", "monoFamily": "JetBrainsMono Nerd Font",
+        "backgroundAlpha": 0.92, "scrim": "#000000", "scrimAlpha": 0.2,
+        "radius": 16, "rowRadius": 8, "cardRadius": 14, "borderWidth": 1,
+        "shadow": None, "signature": False,
+        "labelUppercase": False, "labelSpacing": 0,
+    }
+
+    for token, key in (("fontFamily", "font-name"), ("monoFamily", "monospace-font-name")):
+        family = font_family(run(["gsettings", "get", "org.gnome.desktop.interface", key]))
+        if family:
+            tokens[token] = family
+
+    tokens.update(hyprland_tokens())
+
+    from_files = color_file_tokens(colors, shell, dark)
+    # A theme file written for one mode cannot paint the other.
+    if from_files and (luminance(from_files["background"]) < 0.5) == dark:
+        tokens.update(from_files)
+
+    # The user's shell.toml overrides sit above any theme.
+    for source in (shell, read_toml(config_home / "omarchy/shell.toml"),
+                   read_toml(config_home / "macish/shell.toml")):
+        font = source.get("font")
+        if isinstance(font, dict) and isinstance(font.get("family"), str):
+            tokens["fontFamily"] = font["family"]
+
+    if segnale:
+        qml = read_text(config_home / "quickshell/macish/Theme.qml")
+        tokens.update(segnale_tokens(qml, dark))
+
+    tokens["dark"] = dark
+    tokens.setdefault("border", tokens["stroke"])
+    tokens.setdefault("selected", with_alpha(tokens["accent"], 0.22))
+    tokens.setdefault("selectedText", tokens["foreground"])
+    return tokens
+
+
+if __name__ == "__main__":
+    print(json.dumps(resolve(), separators=(",", ":")))

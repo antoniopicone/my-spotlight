@@ -3,8 +3,8 @@ import qs.Commons
 
 Text {
   textFormat: Text.PlainText
-  font.family: "sans-serif"
+  font.family: Style.font.menuFamily
   font.pixelSize: Style.font.body + 1
-  color: "#e8edf5"
+  color: Color.foreground
   wrapMode: Text.WordWrap
 }

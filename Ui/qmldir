@@ -1,0 +1,3 @@
+module qs.Ui
+PointerMoveGate 1.0 PointerMoveGate.qml
+ThemeShadow 1.0 ThemeShadow.qml

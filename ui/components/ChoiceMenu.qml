@@ -50,7 +50,7 @@ Rectangle {
     anchors { left: parent.left; right: chevron.left; verticalCenter: parent.verticalCenter }
     anchors.leftMargin: Style.space(12)
     anchors.rightMargin: Style.space(8)
-    text: menu.currentLabel()
+    text: I18n.t(menu.currentLabel())
     color: menu.chrome.foreground
     font.family: menu.chrome.fontFamily
     font.pixelSize: Style.font.body
@@ -138,7 +138,7 @@ Rectangle {
           anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
           anchors.leftMargin: Style.space(10)
           anchors.rightMargin: Style.space(10)
-          text: modelData.label
+          text: I18n.t(modelData.label)
           color: modelData.value === menu.value ? menu.chrome.accent : menu.chrome.foreground
           font.family: menu.chrome.fontFamily
           font.pixelSize: Style.font.body

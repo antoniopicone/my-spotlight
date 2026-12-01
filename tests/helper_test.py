@@ -989,7 +989,7 @@ class HelperTests(unittest.TestCase):
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
                     HELPER.cmd_ensure_settings()
-                settings = Path(directory) / ".config" / "omarchy" / "spotlight.json"
+                settings = Path(directory) / ".config" / "spotlight" / "spotlight.json"
                 self.assertEqual(stat.S_IMODE(settings.stat().st_mode), 0o600)
                 parsed = json.loads(settings.read_text())
                 self.assertEqual(parsed["maxResults"], 20)
@@ -1008,7 +1008,7 @@ class HelperTests(unittest.TestCase):
             old_home = os.environ.get("HOME")
             os.environ["HOME"] = directory
             try:
-                state = Path(directory) / ".local" / "state" / "omarchy"
+                state = Path(directory) / ".local" / "state" / "spotlight"
                 state.mkdir(parents=True)
                 usage = state / "spotlight-usage.json"
                 other = state / "clipboard-history.json"
@@ -1106,7 +1106,7 @@ class HelperTests(unittest.TestCase):
                 usage = json.loads(buf.getvalue())["usage"]
                 self.assertEqual(usage, {"version": 2, "items": {}, "contexts": {}})
                 self.assertFalse(
-                    (Path(directory) / ".local" / "state" / "omarchy" / "spotlight-usage.json").exists()
+                    (Path(directory) / ".local" / "state" / "spotlight" / "spotlight-usage.json").exists()
                 )
             finally:
                 if old_home is None:
@@ -1119,7 +1119,7 @@ class HelperTests(unittest.TestCase):
             old_home = os.environ.get("HOME")
             os.environ["HOME"] = directory
             try:
-                state = Path(directory) / ".local" / "state" / "omarchy"
+                state = Path(directory) / ".local" / "state" / "spotlight"
                 state.mkdir(parents=True)
                 path = state / "spotlight-usage.json"
                 path.write_text(json.dumps({"app:firefox": {"count": 2, "last": 10}}))
@@ -1189,26 +1189,26 @@ BINDS_FIXTURE = json.dumps([
     {"modmask": 4, "key": "SPACE", "submap": "", "description": "Spotlight"},
     {"modmask": 64, "key": "", "submap": "", "description": "Switch to workspace 1"},
 ]).encode("utf-8")
-TOGGLE = "omarchy-shell shell toggle io.github.maajix.spotlight '{}'"
-LUA_FIXTURE = "\n".join([
-    "-- my bindings",
-    'o.bind("SUPER + B", "Browser", "omarchy-launch-browser")',
+TOGGLE = "~/.local/bin/spotlight-ctl toggle"
+CONF_FIXTURE = "\n".join([
+    "# my bindings",
+    "bindd = SUPER, B, Browser, exec, spotlight-ctl browser",
     "",
-    "-- Spotlight",
-    'o.bind("CTRL + SPACE", "Spotlight", "%s")' % TOGGLE,
-    '-- o.bind("ALT + SPACE", "Spotlight", "%s")' % TOGGLE,
-    'o.bind("SUPER + R", "Spotlight reminder", "omarchy-shell shell toggle io.github.maajix.spotlight \'{\\"query\\":\\"remind me \\"}\'")',
+    "# Spotlight",
+    "bindd = CTRL, SPACE, Spotlight, exec, %s" % TOGGLE,
+    "# bindd = ALT, SPACE, Spotlight, exec, %s" % TOGGLE,
+    "bindd = SUPER, R, Spotlight reminder, exec, spotlight-ctl toggle 'remind me '",
     "",
 ])
 MANAGED = "\n".join([
     HELPER.MARK_START,
-    'hl.unbind("SUPER + SPACE")',
-    'o.bind("SUPER + SPACE", "Spotlight", "%s")' % TOGGLE,
+    "unbind = SUPER, SPACE",
+    "bindd = SUPER, SPACE, Spotlight, exec, %s" % TOGGLE,
     HELPER.MARK_END,
     "",
 ])
-EXPECTED_AFTER_WRITE = LUA_FIXTURE.replace(
-    'o.bind("CTRL + SPACE"', HELPER.DISABLED_PREFIX + 'o.bind("CTRL + SPACE"') + "\n" + MANAGED
+EXPECTED_AFTER_WRITE = CONF_FIXTURE.replace(
+    "bindd = CTRL, SPACE", HELPER.DISABLED_PREFIX + "bindd = CTRL, SPACE") + "\n" + MANAGED
 
 
 class SettingsWriteTests(unittest.TestCase):
@@ -1227,7 +1227,7 @@ class SettingsWriteTests(unittest.TestCase):
             reply = run(HELPER.cmd_write_settings, stdin=b'{"verticalPosition":25,"horizontalPosition":75}')
             self.assertEqual(reply["settings"]["verticalPosition"], 25)
             self.assertEqual(reply["settings"]["horizontalPosition"], 75)
-            path = home / ".config" / "omarchy" / "spotlight.json"
+            path = home / ".config" / "spotlight" / "spotlight.json"
             self.assertEqual(json.loads(path.read_text()), {"verticalPosition": 25, "horizontalPosition": 75})
             run(HELPER.cmd_write_settings, stdin=b'{"webSuggestions":true}')
             reply = run(HELPER.cmd_read_settings)
@@ -1276,7 +1276,7 @@ class SettingsWriteTests(unittest.TestCase):
 
     def test_write_settings_merges_and_keeps_unknown_keys(self):
         with fake_home() as home:
-            cfg = home / ".config" / "omarchy"
+            cfg = home / ".config" / "spotlight"
             cfg.mkdir(parents=True)
             (cfg / "spotlight.json").write_text(
                 '{"maxResults": 12, "customThing": [1, 2], "bogus": true}\n')
@@ -1303,17 +1303,17 @@ class SettingsWriteTests(unittest.TestCase):
         with fake_home() as home:
             reply = run(HELPER.cmd_write_settings, stdin=b'{"webSuggestions": true}')
             self.assertTrue(reply["settings"]["webSuggestions"])
-            self.assertTrue((home / ".config" / "omarchy" / "spotlight.json").exists())
+            self.assertTrue((home / ".config" / "spotlight" / "spotlight.json").exists())
 
     def test_write_settings_only_persists_patched_keys(self):
         with fake_home() as home:
             run(HELPER.cmd_write_settings, stdin=b'{"setupCompleted": true}')
-            path = home / ".config" / "omarchy" / "spotlight.json"
+            path = home / ".config" / "spotlight" / "spotlight.json"
             self.assertEqual(json.loads(path.read_text()), {"setupCompleted": True})
 
     def test_write_settings_stays_readable_with_large_utf8_values(self):
         with fake_home() as home:
-            cfg = home / ".config" / "omarchy"
+            cfg = home / ".config" / "spotlight"
             cfg.mkdir(parents=True)
             path = cfg / "spotlight.json"
             custom = "\u4e16" * 13000
@@ -1325,7 +1325,7 @@ class SettingsWriteTests(unittest.TestCase):
 
     def test_write_settings_refuses_an_oversized_serialization(self):
         with fake_home() as home:
-            cfg = home / ".config" / "omarchy"
+            cfg = home / ".config" / "spotlight"
             cfg.mkdir(parents=True)
             path = cfg / "spotlight.json"
             original = json.dumps({"custom": [0] * 15000}, separators=(",", ":"))
@@ -1336,7 +1336,7 @@ class SettingsWriteTests(unittest.TestCase):
 
     def test_write_settings_refuses_bad_input_and_corrupt_file(self):
         with fake_home() as home:
-            cfg = home / ".config" / "omarchy"
+            cfg = home / ".config" / "spotlight"
             cfg.mkdir(parents=True)
             for raw in (b"[1]", b"nope", b""):
                 with self.assertRaises(HELPER.Denied):
@@ -1348,7 +1348,7 @@ class SettingsWriteTests(unittest.TestCase):
 
     def test_write_settings_reports_symlink_without_touching_target(self):
         with fake_home() as home:
-            cfg = home / ".config" / "omarchy"
+            cfg = home / ".config" / "spotlight"
             cfg.mkdir(parents=True)
             target = cfg / "target.json"
             target.write_text('{"maxResults": 12}')
@@ -1359,7 +1359,7 @@ class SettingsWriteTests(unittest.TestCase):
 
     def test_read_settings_treats_a_corrupt_file_as_set_up(self):
         with fake_home() as home:
-            cfg = home / ".config" / "omarchy"
+            cfg = home / ".config" / "spotlight"
             cfg.mkdir(parents=True)
             (cfg / "spotlight.json").write_bytes(b"{broken")
             self.assertTrue(run(HELPER.cmd_read_settings)["settings"]["setupCompleted"])
@@ -1399,14 +1399,14 @@ class BindingTests(unittest.TestCase):
         self.addCleanup(setattr, HELPER, "run_bounded", real)
 
     @staticmethod
-    def _hypr(home, text=LUA_FIXTURE):
+    def _hypr(home, text=CONF_FIXTURE):
         hypr = home / ".config" / "hypr"
         hypr.mkdir(parents=True, exist_ok=True)
         if text is not None:
-            path = hypr / "bindings.lua"
+            path = hypr / "hyprland.conf"
             path.write_text(text)
             path.chmod(0o644)
-        return hypr / "bindings.lua"
+        return hypr / "hyprland.conf"
 
     def test_canon_chord(self):
         cases = {
@@ -1632,31 +1632,28 @@ class BindingTests(unittest.TestCase):
             self.assertEqual((reply["current"], reply["previous"], reply["managed"]),
                              ("SUPER + SPACE", "CTRL + SPACE", True))
 
-    def test_write_binding_disables_a_whole_multiline_call_and_reverts_exactly(self):
+    def test_write_binding_disables_existing_bind_and_reverts_exactly(self):
         original = "\n".join([
-            "-- no trailing newline",
-            'o.bind("CTRL + SPACE", "Spotlight", "%s",' % TOGGLE,
-            "  {})",
+            "# no trailing newline",
+            "bind = CTRL, SPACE, exec, %s" % TOGGLE,
         ])
         with fake_home() as home:
             path = self._hypr(home, original)
             run(HELPER.cmd_write_binding, ["ALT + SPACE"])
             written = path.read_text()
-            self.assertIn(HELPER.DISABLED_PREFIX + 'o.bind("CTRL + SPACE"', written)
-            self.assertIn(HELPER.DISABLED_PREFIX + "  {})", written)
+            self.assertIn(HELPER.DISABLED_PREFIX + "bind = CTRL, SPACE, exec, %s" % TOGGLE, written)
             self.assertEqual(run(HELPER.cmd_revert_binding)["restored"], "CTRL + SPACE")
             self.assertEqual(path.read_text(), original)
 
-    def test_single_quoted_toggle_is_recognized(self):
+    def test_unbind_and_bind_pair_is_recognized_and_reverted(self):
         original = (
-            "hl.unbind('CTRL + SPACE')\n"
-            "o.bind('CTRL + SPACE', 'Spotlight', "
-            "'omarchy-shell shell toggle io.github.maajix.spotlight')"
+            "unbind = CTRL, SPACE\n"
+            "bind = CTRL, SPACE, exec, spotlight-ctl toggle"
         )
         with fake_home() as home:
             path = self._hypr(home, original)
             run(HELPER.cmd_write_binding, ["ALT + SPACE"])
-            self.assertIn(HELPER.DISABLED_PREFIX + "hl.unbind('CTRL + SPACE')",
+            self.assertIn(HELPER.DISABLED_PREFIX + "unbind = CTRL, SPACE",
                           path.read_text())
             self.assertEqual(run(HELPER.cmd_read_binding)["previous"], "CTRL + SPACE")
             run(HELPER.cmd_revert_binding)
@@ -1675,14 +1672,14 @@ class BindingTests(unittest.TestCase):
                 path.write_bytes(transform(path.read_text()).encode())
                 run(HELPER.cmd_write_binding, ["ALT + SPACE"])
                 written = path.read_text()
-                self.assertNotIn('hl.unbind("SUPER + SPACE")', written)
-                self.assertNotIn('o.bind("SUPER + SPACE", "Spotlight"', written)
+                self.assertNotIn("unbind = SUPER, SPACE", written)
+                self.assertNotIn("bindd = SUPER, SPACE, Spotlight", written)
 
     def test_write_binding_handles_an_empty_managed_block(self):
         with fake_home() as home:
             path = self._hypr(home, HELPER.MARK_START + "\n" + HELPER.MARK_END)
             run(HELPER.cmd_write_binding, ["ALT + SPACE"])
-            self.assertIn('o.bind("ALT + SPACE", "Spotlight"', path.read_text())
+            self.assertIn("bindd = ALT, SPACE, Spotlight, exec,", path.read_text())
 
     def test_unbind_only_when_someone_else_holds_the_chord(self):
         with fake_home() as home:
@@ -1699,21 +1696,19 @@ class BindingTests(unittest.TestCase):
             self.assertFalse(run(HELPER.cmd_write_binding, ["ALT + SPACE"])["unbound"])
 
     def test_write_binding_unbinds_when_the_keybinding_list_is_unavailable(self):
-        # Unavailable now means the compositor did not answer; --print going
-        # missing only narrows a table the socket already returned.
         self.binds_output = None
         self.print_output = None
         with fake_home() as home:
             path = self._hypr(home)
             self.assertTrue(run(HELPER.cmd_write_binding, ["ALT + SPACE"])["unbound"])
-            self.assertIn('hl.unbind("ALT + SPACE")', path.read_text())
+            self.assertIn("unbind = ALT, SPACE", path.read_text())
 
     def test_write_binding_refuses_missing_dir_and_unclosed_block(self):
         with fake_home():
             with self.assertRaises(HELPER.Denied):
                 run(HELPER.cmd_write_binding, ["ALT + SPACE"])
         with fake_home() as home:
-            path = self._hypr(home, LUA_FIXTURE + HELPER.MARK_START + "\n")
+            path = self._hypr(home, CONF_FIXTURE + HELPER.MARK_START + "\n")
             before = path.read_bytes()
             with self.assertRaises(HELPER.Denied):
                 run(HELPER.cmd_write_binding, ["ALT + SPACE"])
@@ -1732,7 +1727,7 @@ class BindingTests(unittest.TestCase):
             run(HELPER.cmd_write_binding, ["SUPER + SPACE"])
             reply = run(HELPER.cmd_revert_binding)
             self.assertEqual(reply["restored"], "CTRL + SPACE")
-            self.assertEqual(path.read_text(), LUA_FIXTURE)
+            self.assertEqual(path.read_text(), CONF_FIXTURE)
             reply = run(HELPER.cmd_read_binding)
             self.assertEqual((reply["current"], reply["previous"], reply["managed"]),
                              ("CTRL + SPACE", None, False))
@@ -1752,126 +1747,26 @@ class BindingTests(unittest.TestCase):
 
 
 class PluginCommandsTests(unittest.TestCase):
-    def test_list_projects_enabled_loader_kinds_and_bounds_untrusted_names(self):
-        plugins = [
-            {"id": "test.panel", "name": "Line1\nLine2\x7f\u202e" + "x" * 5000,
-             "kinds": ["panel"], "enabled": True, "icon": "/etc/shadow"},
-            {"id": "test.panel", "name": "Duplicate", "kinds": ["panel"], "enabled": True},
-            {"id": "test.menu", "name": None, "kinds": ["menu", "bar-widget"], "enabled": True},
-            {"id": "test.overlay", "name": "\n\t", "kinds": ["overlay"], "enabled": True},
-            {"id": "test.bar", "kinds": ["bar-widget"], "enabled": True},
-            {"id": "test.service", "kinds": ["service"], "enabled": True},
-            {"id": "test.disabled", "kinds": ["panel"], "enabled": False},
-            {"id": "test.truthy", "kinds": ["panel"], "enabled": "true"},
-            {"id": "test.badkinds", "kinds": "panel", "enabled": True},
-            {"id": "test.inject\n", "kinds": ["panel"], "enabled": True},
-            {"id": "../path", "kinds": ["panel"], "enabled": True},
-            None,
-        ]
-        raw = json.dumps(plugins).encode()
-        config = b'{"plugins":[{"id":"test.menu"}]}'
-        with mock.patch.object(HELPER, "run_bounded",
-                               side_effect=[(raw, False, 0), (config, False, 0)]) as call:
-            reply = run(HELPER.cmd_read_plugins)
-        self.assertEqual([c.args[0] for c in call.call_args_list],
-                         [["omarchy-shell", "shell", "listPlugins"],
-                          ["omarchy-shell", "shell", "listShellConfig"]])
-        self.assertTrue(all(c.args[1:] == (HELPER.PLUGINS_BYTES, HELPER.PLUGINS_DEADLINE)
-                            and c.kwargs == {"want_status": True}
-                            for c in call.call_args_list))
-        self.assertEqual([p["id"] for p in reply["plugins"]],
-                         ["test.panel", "test.menu", "test.overlay"])
-        self.assertTrue(reply["plugins"][0]["name"].startswith("Line1 Line2 "))
-        self.assertLessEqual(len(reply["plugins"][0]["name"]), HELPER.PLUGIN_NAME_CHARS)
-        self.assertEqual(reply["plugins"][1]["name"], "test.menu")
-        self.assertEqual(reply["plugins"][2]["name"], "test.overlay")
-        self.assertTrue(all(set(p) == {"id", "name"} for p in reply["plugins"]))
+    def test_standalone_plugin_commands_return_empty_and_refuse_summon(self):
+        reply = run(HELPER.cmd_read_plugins)
+        self.assertEqual(reply, {"plugins": [], "ok": True})
+        self.assertFalse(run(HELPER.main, ["summon-plugin", "test.panel"])["ok"])
 
-    def test_hybrid_panel_enablement_is_independent_of_bar_placement(self):
-        plugins = [
-            {"id": "test." + kind, "name": kind, "kinds": ["bar-widget", kind],
-             "enabled": False} for kind in ("panel", "overlay", "menu")
-        ] + [
-            {"id": "test.mounted", "kinds": ["bar-widget", "panel"], "enabled": True},
-            {"id": "omarchy.hybrid", "kinds": ["bar-widget", "menu"],
-             "enabled": False, "firstParty": True},
-            {"id": "test.off", "kinds": ["bar-widget", "panel"], "enabled": False},
-            {"id": "test.disabled", "kinds": ["bar-widget", "panel"], "enabled": True},
-            {"id": "omarchy.disabled", "kinds": ["bar-widget", "panel"],
-             "enabled": False, "firstParty": True},
-            {"id": "test.baroption", "kinds": ["bar", "bar-widget", "panel"],
-             "enabled": False, "firstParty": True},
-        ]
-        config = {"plugins": [{"id": "test." + kind} for kind in ("panel", "overlay", "menu")]
-                  + [{"id": "test.disabled"}],
-                  "disabledPlugins": ["test.disabled", "omarchy.disabled"]}
-        replies = [(json.dumps(value).encode(), False, 0) for value in (plugins, config)]
-        with mock.patch.object(HELPER, "run_bounded", side_effect=replies) as call:
-            reply = run(HELPER.cmd_read_plugins)
-        self.assertEqual([p["id"] for p in reply["plugins"]],
-                         ["test.panel", "test.overlay", "test.menu", "test.mounted", "omarchy.hybrid"])
-        self.assertEqual(call.call_count, 2, "Read configuration once for all hybrids")
-        for bad_config in [(b"not JSON", False, 0), (b"[]", False, 0),
-                           (b"{}", True, 0), (b"{}", False, 1)]:
-            with self.subTest(config=bad_config), mock.patch.object(
-                    HELPER, "run_bounded", side_effect=[replies[0], bad_config]):
-                self.assertFalse(run(HELPER.main, ["read-plugins"])["ok"])
-
-    def test_list_count_cap_and_bad_replies(self):
-        raw = json.dumps([{"id": "test.p%d" % i, "name": "😀" * 200,
-                           "kinds": ["panel"], "enabled": True}
-                          for i in range(HELPER.PLUGINS_COUNT + 1)]).encode()
-        with mock.patch.object(HELPER, "run_bounded", return_value=(raw, False, 0)):
-            reply = run(HELPER.cmd_read_plugins)
-        self.assertEqual(len(reply["plugins"]), HELPER.PLUGINS_COUNT)
-        self.assertLess(len(json.dumps(reply, ensure_ascii=False).encode("utf-16-le")) // 2,
-                        524288)
-        for result in [(b"not JSON", False, 0), (b"{}", False, 0),
-                       (b"[]", True, 0), (b"[]", False, 1)]:
-            with self.subTest(result=result), \
-                    mock.patch.object(HELPER, "run_bounded", return_value=result):
-                self.assertFalse(run(HELPER.main, ["read-plugins"])["ok"])
-
-    def test_summon_requires_valid_id_and_exact_acknowledgement(self):
-        with mock.patch.object(HELPER, "run_bounded", return_value=(b"ok\n", False, 0)) as call:
-            self.assertEqual(run(HELPER.cmd_summon_plugin, ["test.panel"]),
-                             {"opened": True, "ok": True})
-        self.assertEqual(call.call_args.args[0],
-                         ["omarchy-shell", "shell", "summon", "test.panel", "{}"])
-        for args in [[], [""], ["--flag"], ["test.panel\n"], ["x" * 129],
-                     ["$(touch /tmp/injected)"], ["test.panel", "extra"]]:
-            with self.subTest(args=args), mock.patch.object(HELPER, "run_bounded") as call:
-                self.assertFalse(run(HELPER.main, ["summon-plugin"] + args)["ok"])
-                call.assert_not_called()
-        for result in [(b"unknown\n", False, 0), (b"", False, 0),
-                       (b"ok extra", False, 0), (b"ok", True, 0), (b"ok", False, 1)]:
-            with self.subTest(result=result), \
-                    mock.patch.object(HELPER, "run_bounded", return_value=result):
-                self.assertFalse(run(HELPER.main, ["summon-plugin", "test.panel"])["ok"])
-
-    def test_helper_cli_uses_real_subprocess_argv_and_rejects_oversized_output(self):
-        with tempfile.TemporaryDirectory() as directory:
-            shell = Path(directory) / "omarchy-shell"
-            shell.write_text("#!/usr/bin/env python3\nimport json,sys\n"
-                             "if sys.argv[1:] == ['shell','listPlugins']:\n"
-                             " print(json.dumps([{'id':'test.panel','name':'Panel',"
-                             "'kinds':['panel'],'enabled':True}]))\n"
-                             "elif sys.argv[1:] == ['shell','summon','test.panel','{}']:\n"
-                             " print('ok')\nelse:\n print('unknown')\n")
-            shell.chmod(0o700)
-            env = dict(os.environ, PATH=directory + os.pathsep + os.environ["PATH"])
-            def cli(*args):
-                result = subprocess.run([sys.executable, str(HELPER_PATH), *args],
-                                        env=env, capture_output=True, timeout=8, check=True)
-                self.assertEqual(result.stderr, b"")
-                return json.loads(result.stdout)
-            self.assertEqual(cli("read-plugins")["plugins"],
-                             [{"id": "test.panel", "name": "Panel"}])
-            self.assertTrue(cli("summon-plugin", "test.panel")["opened"])
-            self.assertFalse(cli("summon-plugin", "missing.plugin")["ok"])
-            shell.write_text("#!/usr/bin/env python3\nprint('x' * %d)\n" %
-                             (HELPER.PLUGINS_BYTES + 1))
-            self.assertFalse(cli("read-plugins")["ok"])
+    def test_ubuntu_local_reminders_and_private_group_permissions(self):
+        with fake_home() as home:
+            state = home / ".local" / "state" / "spotlight"
+            state.mkdir(parents=True)
+            state.chmod(0o775)
+            due = int(time.time()) + 1200
+            (state / "reminders.json").write_text(json.dumps([
+                {"id": "r1", "due": due, "label": "Check oven"},
+                {"id": "r2", "due": int(time.time()) - 60, "label": "Expired"},
+            ]))
+            reply = run(HELPER.cmd_reminders)
+            self.assertTrue(reply["ok"])
+            self.assertEqual(len(reply["reminders"]), 1)
+            self.assertEqual(reply["reminders"][0]["label"], "Check oven")
+            self.assertEqual(reply["reminders"][0]["remaining"], "20m")
 
 
 class MenuCommandsTests(unittest.TestCase):
@@ -1893,30 +1788,24 @@ class MenuCommandsTests(unittest.TestCase):
         "external": {"label": "External", "action": "systemctl reboot"},
     }
 
-    def test_appearance_picker_routes_match_the_packaged_menu(self):
-        for picker in ("theme", "background", "font"):
-            legacy = "style." + picker
-            current = "appearance." + picker
-            for routes, expected in (([legacy], legacy), ([current], current),
-                                     ([legacy, current], current)):
-                menu = json.dumps({route: {"label": picker} for route in routes}).encode()
-                with self.subTest(picker=picker, routes=routes), \
-                        mock.patch.object(HELPER, "_menu_read_default", return_value=menu), \
-                        mock.patch.object(HELPER, "run_bounded", return_value=(b"ok\n", False, 0)) as call:
-                    reply = run(HELPER.main, ["open-appearance-menu", picker])
-                    self.assertEqual(reply, {"ok": True, "opened": True})
-                    self.assertEqual(call.call_args.args[0], ["omarchy", "menu", "summon", expected])
+    def test_appearance_picker_routes_toggle_theme_and_open_pictures(self):
+        with mock.patch.object(HELPER, "run_bounded", return_value=(b"", False)) as call:
+            reply = run(HELPER.main, ["open-appearance-menu", "theme"])
+            self.assertEqual(reply, {"ok": True, "opened": True})
+            self.assertEqual(call.call_args.args[0], [HELPER.BIN_CTL, "theme", "toggle"])
+        with mock.patch("subprocess.Popen") as popen:
+            reply = run(HELPER.main, ["open-appearance-menu", "background"])
+            self.assertEqual(reply, {"ok": True, "opened": True})
+            self.assertEqual(popen.call_args.args[0][0], HELPER.BIN_CTL)
+            self.assertEqual(popen.call_args.args[0][1], "files")
 
     def test_appearance_picker_refuses_invalid_requests_and_missing_routes(self):
-        for args, menu, error in (
-            (["setup"], b"{}", "invalid appearance picker"),
-            (["font", "theme"], b"{}", "invalid appearance picker"),
-            (["font"], b'{"appearance.theme":{"label":"Theme"}}', "appearance picker route unavailable"),
-            (["font"], b"invalid JSON", "appearance picker route unavailable"),
+        for args, error in (
+            (["setup"], "invalid appearance picker"),
+            (["font", "theme"], "invalid appearance picker"),
+            (["font"], "appearance picker route unavailable"),
         ):
-            with self.subTest(args=args, menu=menu), \
-                    mock.patch.object(HELPER, "_menu_read_default", return_value=menu), \
-                    mock.patch.object(HELPER, "run_bounded") as call:
+            with self.subTest(args=args), mock.patch.object(HELPER, "run_bounded") as call:
                 reply = run(HELPER.main, ["open-appearance-menu", *args])
                 self.assertEqual(reply, {"ok": False, "error": error})
                 call.assert_not_called()
@@ -1928,6 +1817,11 @@ class MenuCommandsTests(unittest.TestCase):
             default_raw = json.dumps({"items": self.MENU_FIXTURE}).encode()
         HELPER._menu_read_default = lambda: default_raw
         HELPER._menu_read_user = lambda: user_raw
+        try:
+            return HELPER._menu_commands(confirmed_installs=list(menu_args) == ["confirm-install"])
+        finally:
+            HELPER._menu_read_default = original_default
+            HELPER._menu_read_user = original_user
         try:
             return run(HELPER.main, ["read-menu-commands", *menu_args])["commands"]
         finally:
@@ -2615,9 +2509,9 @@ class ToggleStatesTests(unittest.TestCase):
         self.assertFalse(HELPER._probe_bluetooth("bluetooth blocked\nwlan unblocked\n"))
         self.assertIsNone(HELPER._probe_bluetooth("wlan unblocked\n"))
 
-        self.assertTrue(HELPER._probe_mic("Volume: 0.40"))
-        self.assertFalse(HELPER._probe_mic("Volume: 0.40 [MUTED]"))
-        self.assertIsNone(HELPER._probe_mic(""))
+        self.assertTrue(HELPER._probe_wpctl_unmuted("Volume: 0.40"))
+        self.assertFalse(HELPER._probe_wpctl_unmuted("Volume: 0.40 [MUTED]"))
+        self.assertIsNone(HELPER._probe_wpctl_unmuted(""))
 
         # Opaque forced on is transparency off, and getprop answers a miss in
         # prose rather than JSON.
@@ -2625,10 +2519,9 @@ class ToggleStatesTests(unittest.TestCase):
         self.assertTrue(HELPER._probe_opaque('{"opaque": false}'))
         self.assertIsNone(HELPER._probe_opaque("window not found"))
 
-        self.assertTrue(HELPER._probe_nightlight('{"enabled":true,"temperature":4000}'))
-        self.assertFalse(HELPER._probe_nightlight('{"enabled":false}'))
-        self.assertIsNone(HELPER._probe_nightlight("not json"))
-        self.assertIsNone(HELPER._probe_nightlight('{"enabled":"yes"}'))
+        self.assertTrue(HELPER._probe_gaps('{"custom": "10 10 10 10"}'))
+        self.assertFalse(HELPER._probe_gaps('{"custom": "0 0 0 0"}'))
+        self.assertIsNone(HELPER._probe_gaps("not json"))
 
         self.assertTrue(HELPER._tri("Mute: no", "mute: no", "mute: yes"))
         self.assertFalse(HELPER._tri("Mute: yes", "mute: no", "mute: yes"))
@@ -2639,44 +2532,25 @@ class ToggleStatesTests(unittest.TestCase):
 
     def test_the_hyprland_probes_read_the_focused_window_and_workspace(self):
         self.assertTrue(HELPER._probe_fullscreen('{"fullscreenClient":2}'))
+        self.assertTrue(HELPER._probe_fullscreen('{"fullscreenClient":1}'))
         self.assertFalse(HELPER._probe_fullscreen('{"fullscreenClient":0}'))
-        # A window that reports no such field, and a hyprctl that printed
-        # nothing usable, are both unknown rather than "not fullscreen".
         self.assertIsNone(HELPER._probe_fullscreen('{"address":"0x1"}'))
         self.assertIsNone(HELPER._probe_fullscreen("Invalid"))
-        # With no focused window there is no target to toggle.
         self.assertIsNone(HELPER._probe_fullscreen("{}"))
 
-        self.assertTrue(HELPER._probe_scrolling('{"tiledLayout":"scrolling"}'))
-        self.assertFalse(HELPER._probe_scrolling('{"tiledLayout":"dwindle"}'))
-        # A third layout is neither end of this switch.
-        self.assertIsNone(HELPER._probe_scrolling('{"tiledLayout":"master"}'))
-        self.assertIsNone(HELPER._probe_scrolling("[]"))
+        self.assertTrue(HELPER._probe_layout('{"str":"master"}'))
+        self.assertFalse(HELPER._probe_layout('{"str":"dwindle"}'))
+        self.assertIsNone(HELPER._probe_layout('{"str":"other"}'))
+        self.assertIsNone(HELPER._probe_layout("[]"))
 
-    def test_battery_percentage_reads_the_bar_entry_rather_than_a_flag(self):
-        def config(home):
-            path = home / ".config" / "omarchy"
-            path.mkdir(parents=True, exist_ok=True)
-            return path
-
-        def write(home, *entries):
-            (config(home) / "shell.json").write_text(json.dumps(
-                {"bar": {"layout": {"left": [{"id": "omarchy.menu"}], "right": list(entries)}}}))
-
+    def test_darkmode_probe_reads_theme_file(self):
         with fake_home() as home:
-            config(home)
-            self.assertIsNone(HELPER._probe_battery_percent())
-            write(home, {"id": "omarchy.power", "showPercentage": True})
-            self.assertTrue(HELPER._probe_battery_percent())
-            write(home, {"id": "omarchy.power", "showPercentage": False})
-            self.assertFalse(HELPER._probe_battery_percent())
-            # The bar's own default is off, so an entry that never toggled it
-            # reads off rather than unknown.
-            write(home, {"id": "omarchy.power"})
-            self.assertFalse(HELPER._probe_battery_percent())
-            # No power module in the bar: nothing for the percentage to sit on.
-            write(home, {"id": "omarchy.audio", "showPercentage": True})
-            self.assertIsNone(HELPER._probe_battery_percent())
+            cfg = home / ".config" / "spotlight"
+            cfg.mkdir(parents=True)
+            (cfg / "theme").write_text("dark\n")
+            self.assertTrue(HELPER._probe_darkmode())
+            (cfg / "theme").write_text("light\n")
+            self.assertFalse(HELPER._probe_darkmode())
 
     def test_a_menu_row_borrows_the_verb_its_own_command_names(self):
         # "Bluetooth" under Update > Hardware restarts the service; the
@@ -2746,7 +2620,7 @@ class CurrencyTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.home = Path(self.directory.name)
-        self.cache = self.home / ".cache" / "omarchy" / HELPER.CURRENCY_CACHE_NAME
+        self.cache = self.home / ".cache" / "spotlight" / HELPER.CURRENCY_CACHE_NAME
         self.now = time.time()
         self.record = {"base": "USD", "quote": "EUR", "rate": 0.9234,
                        "date": HELPER.datetime.fromtimestamp(self.now, HELPER.timezone.utc).date().isoformat(),
@@ -3080,7 +2954,7 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(self.call("preview-file", str(self.home / "gone"))["error"], "file is gone")
 
     def test_clipboard_preview_requires_the_title_the_user_saw(self):
-        state = self.home / ".local" / "state" / "omarchy"
+        state = self.home / ".local" / "state" / "spotlight"
         state.mkdir(parents=True)
         (state / "clipboard-history.json").write_text(json.dumps(
             [{"type": "text", "text": "first\nsecond"}, {"type": "text", "text": "x" * 9000}]))

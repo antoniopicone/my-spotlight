@@ -16,8 +16,8 @@ ArtifactCard {
       Layout.fillWidth: true
       implicitHeight: details.implicitHeight + 32
       radius: 16
-      color: "#10ffffff"
-      border.color: "#1bffffff"
+      color: Color.fade(Color.foreground, 0.06)
+      border.color: Color.fade(Color.foreground, 0.11)
       ColumnLayout {
         id: details
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
@@ -45,12 +45,12 @@ ArtifactCard {
             implicitWidth: rating.implicitWidth + 20
             implicitHeight: 30
             radius: 15
-            color: "#20ffcd76"
+            color: Color.fade(Color.orange, 0.13)
             ArtifactText {
               id: rating
               anchors.centerIn: parent
               text: venue.modelData.rating !== null ? "★ " + venue.modelData.rating.toFixed(1) + " / 5" : ""
-              color: "#ffdb9e"
+              color: Color.orange
               font.weight: Font.DemiBold
             }
           }
@@ -68,7 +68,7 @@ ArtifactCard {
         }
         ArtifactText {
           Layout.fillWidth: true
-          text: venue.modelData.rating !== null ? "Rating · " + venue.modelData.ratingSource : "Rating not verified"
+          text: venue.modelData.rating !== null ? I18n.t("Rating · ") + venue.modelData.ratingSource : I18n.t("Rating not verified")
           color: placesCard.mutedText
           font.pixelSize: Style.font.caption + 1
         }
@@ -76,14 +76,14 @@ ArtifactCard {
           spacing: 8
           Pill {
             chrome: placesCard.actionChrome
-            text: "View map ↗"
+            text: I18n.t("View map ↗")
             Accessible.role: Accessible.Button
-            Accessible.name: "View " + venue.modelData.name + " on OpenStreetMap"
+            Accessible.name: I18n.t("View ") + venue.modelData.name + " on OpenStreetMap"
             onClicked: placesCard.openRequested(venue.modelData.mapUrl)
           }
           Pill {
             chrome: placesCard.actionChrome
-            text: "Copy address"
+            text: I18n.t("Copy address")
             Accessible.role: Accessible.Button
             Accessible.name: text
             onClicked: placesCard.copyRequested(venue.modelData.address)
@@ -91,9 +91,9 @@ ArtifactCard {
           Pill {
             visible: venue.modelData.sourceUrl !== ""
             chrome: placesCard.actionChrome
-            text: "Source ↗"
+            text: I18n.t("Source ↗")
             Accessible.role: Accessible.Button
-            Accessible.name: "Open source for " + venue.modelData.name
+            Accessible.name: I18n.t("Open source for ") + venue.modelData.name
             onClicked: placesCard.openRequested(venue.modelData.sourceUrl)
           }
         }

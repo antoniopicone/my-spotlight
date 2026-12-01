@@ -83,9 +83,9 @@ test("Bluetooth disconnects need confirmation; connecting does not", () => {
   assert.equal(connected.confirm, true)
   assert.equal(paired.confirm, false)
   assert.deepEqual(Views.action("bluetooth", connected.payload, false),
-    { argv: ["omarchy-bluetooth-device", "disconnect", "00:11:22:33:44:55"] })
+    { argv: ["spotlight-ctl", "bluetooth-device", "disconnect", "00:11:22:33:44:55"] })
   assert.deepEqual(Views.action("bluetooth", paired.payload, true),
-    { argv: ["omarchy-bluetooth-device", "connect", "66:77:88:99:AA:BB"] })
+    { argv: ["spotlight-ctl", "bluetooth-device", "connect", "66:77:88:99:AA:BB"] })
   assert.equal(manage.kind, "shell")
   assert.equal(connected.section, "Paired Bluetooth devices")
 })
@@ -100,7 +100,7 @@ test("Wi-Fi keeps option-like SSIDs away from nmcli and manages from the panel",
   assert.deepEqual(Views.action("wifi", list[0].payload, false),
     { terminal: ["nmcli", "--ask", "device", "wifi", "connect", "Home"] })
   assert.deepEqual(Views.action("wifi", list[1].payload, false),
-    { argv: ["omarchy-shell", "omarchy.network", "show"] })
+    { argv: ["spotlight-ctl", "network-panel"] })
   assert.equal(list[1].primaryLabel, "Manage network")
   assert.equal(list[2].title, "Manage Wi-Fi…")
   assert.deepEqual(rows("wifi", ready(networks), "home").map(r => r.key), ["wifi:Home"])
@@ -121,13 +121,13 @@ test("audio lists outputs before inputs under a query and leaves the default alo
   assert.equal(Views.action("audio", list[0].payload, false), null)
   assert.deepEqual(Views.action("audio", list[2].payload, false),
     { argv: ["pactl", "set-default-source", "usb-mic"] })
-  // With a PipeWire node id, Omarchy's setter also moves the playing streams.
+  // With a PipeWire node id, spotlight-ctl also moves playing streams.
   const [hdmi] = rows("audio", ready([{ ...devices[2], id: "57" }]))
   assert.deepEqual(Views.action("audio", hdmi.payload, false),
-    { argv: ["omarchy-audio-output-set-default", "57", "hdmi"] })
+    { argv: ["spotlight-ctl", "audio-default", "output", "57", "hdmi"] })
   const [mic] = rows("audio", ready([{ ...devices[1], id: "83" }]))
   assert.deepEqual(Views.action("audio", mic.payload, false),
-    { argv: ["omarchy-audio-input-set-default", "83", "usb-mic"] })
+    { argv: ["spotlight-ctl", "audio-default", "input", "83", "usb-mic"] })
 })
 
 test("repeated keys are dropped and at most one extra row is added", () => {

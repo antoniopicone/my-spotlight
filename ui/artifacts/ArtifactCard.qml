@@ -11,35 +11,25 @@ Rectangle {
   property string sourceUrl: ""
   property string retrievedAt: ""
   property string glyph: ""
-  readonly property color secondaryText: "#c4d5e8"
-  readonly property color mutedText: "#a5bdd7"
+  readonly property color secondaryText: Color.secondary
+  readonly property color mutedText: Color.muted
   readonly property SpotlightPalette actionChrome: SpotlightPalette {
-    foreground: "#e8f3ff"
-    accent: "#9bd2ff"
-    fontFamily: "sans-serif"
+    foreground: Color.foreground
+    accent: Color.accent
+    fontFamily: Style.font.menuFamily
     rowRadius: 16
   }
   signal openRequested(string url)
   signal copyRequested(string value)
 
   implicitHeight: layout.implicitHeight + 40
-  radius: 20
+  radius: Style.radius.card
   clip: true
-  gradient: Gradient {
-    GradientStop { position: 0; color: "#304661" }
-    GradientStop { position: 0.55; color: "#253951" }
-    GradientStop { position: 1; color: "#19283d" }
-  }
-  border.color: "#526883"
+  color: Color.card
+  border.color: Color.stroke
   border.width: 1
 
-  data: [Rectangle {
-    anchors { right: parent.right; top: parent.top; rightMargin: -80; topMargin: -130 }
-    width: 320
-    height: 320
-    radius: 160
-    color: "#0a9acbff"
-  }, ColumnLayout {
+  data: [ColumnLayout {
     id: layout
     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 20 }
     spacing: 20
@@ -56,7 +46,7 @@ Rectangle {
           glyph: card.glyph
           size: 32
           radius: 10
-          color: "#14ffffff"
+          color: Color.fade(Color.foreground, 0.08)
         }
         ArtifactText {
           Layout.fillWidth: true
@@ -85,7 +75,7 @@ Rectangle {
       visible: card.sourceUrl !== "" || card.retrievedAt !== ""
       ArtifactText {
         Layout.fillWidth: true
-        text: card.retrievedAt ? "Checked " + card.retrievedAt.slice(0, 16).replace("T", " ") + " UTC" : ""
+        text: card.retrievedAt ? I18n.t("Checked ") + card.retrievedAt.slice(0, 16).replace("T", " ") + " UTC" : ""
         font.pixelSize: Style.font.caption
         color: card.mutedText
       }
@@ -93,8 +83,8 @@ Rectangle {
         visible: card.sourceUrl !== ""
         chrome: card.actionChrome
         text: card.sourceUrl.split("/")[2] + " ↗"
-        color: "#a8d6ff"
-        font.family: "sans-serif"
+        color: Color.accent
+        font.family: Style.font.menuFamily
         onClicked: card.openRequested(card.sourceUrl)
       }
     }

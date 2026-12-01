@@ -24,7 +24,7 @@ TextField {
 
   implicitHeight: Style.space(30)
   text: field.code
-  placeholderText: "None or USD"
+  placeholderText: I18n.t("None or USD")
   maximumLength: 3
   font.family: field.chrome.fontFamily
   font.pixelSize: Style.font.body

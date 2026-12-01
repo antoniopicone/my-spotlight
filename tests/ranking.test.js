@@ -121,6 +121,7 @@ function searchWithBang(query, appTitle) {
   for (const name of ["intentRows", "reminderListRows", "windowRows", "fileResultRows", "clipboardResultRows"])
     root[name] = () => []
   const context = vm.createContext({
+    I18n: require('./i18n-stub.js'),
     root, Apps, Commands, Frecency, Fuzzy, Query, Ranking, Web,
     Util: { clamp: (value, min, max) => Math.max(min, Math.min(max, value)) },
     displayModel: { clear() {}, append() {} }, pointerGate: { reset() {} }, Qt: { callLater() {} }
@@ -140,8 +141,8 @@ function searchWithBang(query, appTitle) {
 }
 
 for (const [query, key, appTitle] of [
-  ["omarchy menu", "cmd:sum.menu"],
-  ["omarchy me", "cmd:sum.menu"],
+  ["ubuntu docs", "cmd:ql.ubuntu"],
+  ["ubuntu do", "cmd:ql.ubuntu"],
   ["docker db", "cmd:menu:install.development.docker-dbs"],
   ["google calendar", "cmd:ql.cal"],
   ["docker  desktop", "app:docker-desktop", "Docker Desktop"],
@@ -162,6 +163,7 @@ test("Docker DB dispatches only after a second Enter", () => {
   const commands = []
   root.bumpUsage = () => {}
   root.dismiss = () => {}
+  root.runArgv = argv => commands.push(Array.from(argv))
   context.Util.execArgv = argv => commands.push(Array.from(argv))
   vm.runInContext(qml.match(/  function activate\([^]*?\n  \}/)[0], context)
   root.activate = context.activate
@@ -183,9 +185,9 @@ test("a bang takes Enter over loose matches and search suggestions", () => {
 })
 
 test("the web filter gives Enter to the bang even when a command title matches", () => {
-  const { root } = searchWithBang("web: omarchy menu")
-  assert.equal(root.entered.key, "bang.omarchy")
-  assert.ok(root.rows.every(row => row.key !== "cmd:sum.menu"))
+  const { root } = searchWithBang("web: ubuntu docs")
+  assert.equal(root.entered.key, "bang.ubuntu")
+  assert.ok(root.rows.every(row => row.key !== "cmd:ql.ubuntu"))
 })
 
 test("repeated Firefox selection for fi moves it ahead of Figma", () => {

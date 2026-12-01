@@ -13,7 +13,7 @@ Item {
   property bool checked: false
   property color accent: Commons.Color.accent
   property color foreground: Commons.Color.foreground
-  property color knobOn: Commons.Color.background
+  property color knobOn: Commons.Color.onAccent
 
   implicitWidth: Style.space(40)
   implicitHeight: Style.space(22)

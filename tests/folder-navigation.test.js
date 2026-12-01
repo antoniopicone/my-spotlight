@@ -5,7 +5,7 @@ const Query = require("../lib/Query.js")
 const source = fs.readFileSync(require("node:path").join(__dirname, "../Spotlight.qml"), "utf8")
 function navigation() {
   const root = { opened: true, folderProcess: null, folderStack: [], folderRows: [], folderPath: "",
-    folderIndex: 3, pinnedKey: "unchanged", navigatingResults: true, helperReply: JSON.parse, row: r => r,
+    folderIndex: 3, pinnedKey: "unchanged", navigatingResults: true, helperReply: JSON.parse, row: r => r, fileIcon: () => "",
     selectedRowKey: () => "file:/parent/child", rebuild() {} }
   for (const name of ["resetFolders", "loadFolder", "leaveFolder"]) {
     const match = source.match(new RegExp("  function " + name + "\\(([^)]*)\\) \\{([\\s\\S]*?)\\n  \\}"))

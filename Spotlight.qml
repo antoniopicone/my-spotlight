@@ -18,6 +18,7 @@ import "lib/Frecency.js" as Frecency
 import "lib/Commands.js" as Commands
 import "lib/Apps.js" as Apps
 import "lib/FileRank.js" as FileRank
+import "lib/FileIcon.js" as FileIcon
 import "lib/Query.js" as Query
 import "lib/Views.js" as Views
 import "lib/Preview.js" as Preview
@@ -174,7 +175,7 @@ Item {
         var e = entries[i]
         next.push(root.row({ key: "file:" + e.path, kind: "file", title: e.name,
           subtitle: proc.path, section: proc.path, resultType: "file",
-          accessory: e.isDir ? "Folder" : "File", icon: e.isDir ? "󰉋" : "󰈔",
+          accessory: e.isDir ? "Folder" : "File", icon: e.isDir ? "󰉋" : "󰈔", image: root.fileIcon(e.name, e.isDir),
           primaryLabel: "Open", secondaryLabel: "Open folder",
           payload: { path: e.path, dir: proc.path } }))
       }
@@ -1303,6 +1304,12 @@ Item {
   // because this process's themed-icon cache never re-scans. Without it, the
   // themed lookup is what there is, and an app installed since login falls
   // back to the generic icon rather than showing none.
+  function fileIcon(name, isDir) {
+    var themed = Quickshell.iconPath(FileIcon.iconName(name, isDir), true)
+    if (themed.length > 0) return themed
+    return Quickshell.iconPath(isDir ? "folder" : "text-x-generic", true)
+  }
+
   function appIcon(icon) {
     if (root.appLibrary) return root.appLibrary.iconSource(icon)
     var value = String(icon || "")
@@ -1563,7 +1570,7 @@ Item {
         kind: "file",
         title: f.name, subtitle: f.dir,
         accessory: f.isDir ? "Folder" : "File",
-        icon: f.isDir ? "󰉋" : "󰈔",
+        icon: f.isDir ? "󰉋" : "󰈔", image: root.fileIcon(f.name, f.isDir),
         primaryLabel: "Open",
         secondaryLabel: "Open folder",
         matchText: target.pattern,
@@ -1589,7 +1596,7 @@ Item {
         key: "idle:" + ids[i], kind: "file",
         title: f.name, subtitle: f.dir,
         accessory: f.isDir ? "Folder" : "File",
-        icon: f.isDir ? "󰉋" : "󰈔",
+        icon: f.isDir ? "󰉋" : "󰈔", image: root.fileIcon(f.name, f.isDir),
         primaryLabel: "Open", secondaryLabel: "Open folder",
         resultType: "file", stableId: ids[i], textMatch: 0,
         learningMeta: f, payload: { path: f.path, dir: f.dir }

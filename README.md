@@ -1,5 +1,7 @@
 # Spotlight per macOS
 
+> Cerchi la versione per Linux (Ubuntu + Hyprland)? Vai a [Versione Linux](#versione-linux-ubuntu--hyprland--quickshell).
+
 **Un launcher rapido e locale per macOS.**<br>
 Porting nativo in SwiftUI + AppKit di [omarchy-spotlight](https://github.com/maajix/omarchy-spotlight), localizzato in italiano.
 
@@ -68,6 +70,68 @@ Attiva **Chiedi all'AI** in **Impostazioni → AI** e seleziona **Claude CLI** o
 - **Accessibilità** (*Impostazioni di Sistema → Privacy e sicurezza → Accessibilità*): migliora il cambio finestra per portare in primo piano o chiudere una finestra specifica. Le scorciatoie globali (`RegisterEventHotKey`) funzionano senza Accessibilità.
 - **Promemoria e Calendari**: richiesti solo quando crei un promemoria o un evento.
 - **Bluetooth / Posizione (Wi-Fi)**: usati solo quando apri le viste `bluetooth:` o `wifi:`.
+
+## Versione Linux (Ubuntu · Hyprland · Quickshell)
+
+Il ramo originale per **Ubuntu 26.10 + Hyprland** (runtime Quickshell/QML) vive nello stesso repository: `shell.qml`, `Spotlight.qml`, `Commons/`, `Ui/`, `ui/`, `lib/`, `bin/` e `install.sh`. Segue il **tema attivo del desktop**: colori, opacità, font, arrotondamento, bordo e ombra, in scuro e chiaro.
+
+### Requisiti
+
+```bash
+sudo apt install quickshell hyprland fd-find wl-clipboard cliphist libnotify-bin \
+  grim slurp hyprpicker hyprsunset hyprlock hypridle waybar wf-recorder tesseract-ocr \
+  wireplumber pulseaudio-utils network-manager bluez fonts-jetbrains-mono
+```
+
+Per le icone serve una Nerd Font (per esempio `JetBrainsMono Nerd Font`).
+
+### Installazione
+
+```bash
+./install.sh
+```
+
+Lo script:
+
+1. collega questa cartella a `~/.config/quickshell/spotlight`;
+2. collega `bin/spotlight-ctl` a `~/.local/bin/spotlight-ctl`;
+3. installa le regole Hyprland e la scorciatoia in `~/.config/hypr/spotlight.conf` e aggiunge il `source` a `hyprland.conf`;
+4. installa e abilita il servizio utente `spotlight.service`.
+
+Assicurati che `~/.local/bin` sia nel `PATH`, poi premi **Alt+Spazio** (modificabile in `~/.config/hypr/spotlight.conf`, per esempio `SUPER, SPACE`).
+
+### Uso da terminale
+
+```bash
+spotlight-ctl daemon              # avvia il demone
+spotlight-ctl toggle              # apre/chiude Spotlight
+spotlight-ctl toggle "remind me " # apre con una query precompilata
+spotlight-ctl theme toggle        # scuro/chiaro (anche: dark, light, auto)
+```
+
+### Tema
+
+`bin/spotlight-theme` stampa lo stile risolto come JSON. Le fonti successive sovrascrivono le precedenti:
+
+1. un fallback neutro scuro/chiaro;
+2. i font di interfaccia GNOME;
+3. `decoration:rounding`, bordo e ombra di Hyprland (`hyprctl getoption`);
+4. il tema attivo di macish (`~/.local/state/macish/current/theme`) o Omarchy (`~/.config/omarchy/current/theme`): `colors.toml` e `shell.toml`;
+5. per i temi **Segnale**, `~/.config/quickshell/macish/Theme.qml`: palette, font, raggi e ombra della shell. Segue la variante attiva (`variant`): **segnale** (accento arancione, Geist, ombra netta, etichette maiuscole) oppure **opaque** (stile macOS, SF Pro, ombra morbida).
+
+Scuro/chiaro segue `color-scheme` per Segnale; gli altri temi usano il proprio `mode`. Per fissare solo Spotlight scrivi `dark` o `light` in `~/.config/spotlight/theme`. Il tema viene riletto a ogni apertura e quando cambia lo schema colori o il tema macish. La sfocatura dello sfondo spetta al compositor (`decoration:blur` e una layer rule per il namespace `spotlight`).
+
+### Lingua e posizione
+
+L'interfaccia segue la lingua di sessione (italiano per `it_*`, inglese altrimenti); `SPOTLIGHT_LANG=en` o `it` la forza. I testi italiani sono in `lib/Strings.js`. Trascina una parte vuota della finestra per spostarla; doppio clic per ripristinare la posizione.
+
+### Test
+
+```bash
+node --test
+python3 -m unittest discover -s tests -p '*_test.py'
+for f in tests/qml_*_smoke.py; do python3 "$f" || exit 1; done
+```
 
 ## Licenza
 

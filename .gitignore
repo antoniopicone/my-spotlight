@@ -1,2 +1,5 @@
-__pycache__/
-.idea/*
+.build/
+.swiftpm/
+dist/
+*.xcodeproj
+.DS_Store

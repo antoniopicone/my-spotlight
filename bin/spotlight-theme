@@ -252,7 +252,14 @@ def qml_object(source, name):
 
 
 def segnale_tokens(source, dark):
-    palette = qml_object(source, "night" if dark else "day")
+    # Theme.qml carries two looks: "segnale" (night / day) and "opaque"
+    # (opaqueNight / opaqueDay, macOS-like). `variant` says which one is live.
+    variant = re.search(r'readonly property string variant:\s*"(\w+)"', source)
+    opaque = bool(variant) and variant.group(1) == "opaque"
+    if opaque:
+        palette = qml_object(source, "opaqueNight" if dark else "opaqueDay")
+    else:
+        palette = qml_object(source, "night" if dark else "day")
     names = {
         "background": "panel", "foreground": "text", "muted": "dim",
         "accent": "signal", "onAccent": "onSignal", "card": "card",
@@ -271,14 +278,20 @@ def segnale_tokens(source, dark):
     tokens.update(
         backgroundAlpha=1, scrimAlpha=0, border=stroke, borderWidth=1,
         selected=tokens.get("cardHover", with_alpha(tokens["foreground"], 0.08)),
-        selectedText=tokens["foreground"], signature=True,
-        labelUppercase=True, labelSpacing=0.9,
+        selectedText=tokens["foreground"], signature=not opaque,
+        labelUppercase=not opaque, labelSpacing=0 if opaque else 0.9,
     )
 
     def prop(kind, name):
         value = r'"([^"]+)"' if kind == "string" else r"(\d+)"
-        match = re.search(rf"readonly property {kind} {name}:\s*{value}", source)
-        return match.group(1) if match else None
+        # `opaque ? A : B` picks by variant; a plain literal is both.
+        match = re.search(
+            rf"readonly property {kind} {name}:\s*(?:opaque\s*\?\s*{value}\s*:\s*{value}|{value})",
+            source)
+        if not match:
+            return None
+        first, second, plain = match.groups()
+        return plain or (first if opaque else second)
 
     for token, name in (("fontFamily", "fontFamily"), ("monoFamily", "mono")):
         if prop("string", name):

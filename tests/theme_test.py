@@ -108,6 +108,21 @@ class ThemeTest(unittest.TestCase):
         self.assertEqual(day["background"], "#fafafa")
         self.assertEqual(day["border"], "#291d1d1f")
 
+    def test_segnale_follows_the_opaque_variant(self):
+        qml = QML.replace("readonly property var night", '''readonly property string variant: "opaque"
+    readonly property var opaqueNight: ({
+        panel: "#28282F", card: "#1F1F2B", text: "#D9D4C8", signal: "#5C748C",
+        stroke: "#3D3D44", hardShadow: false
+    })
+    readonly property var night''').replace(
+            'fontFamily: "Geist"', 'fontFamily: opaque ? "SF Pro Text" : "Geist"').replace(
+            "radiusPanel: 20", "radiusPanel: opaque ? 17 : 20")
+        tokens = self.resolve("segnale-scuro", extra={".config/quickshell/macish/Theme.qml": qml})
+        self.assertEqual((tokens["background"], tokens["accent"]), ("#28282f", "#5c748c"))
+        self.assertEqual((tokens["fontFamily"], tokens["radius"]), ("SF Pro Text", 17))
+        self.assertFalse(tokens["signature"])
+        self.assertFalse(tokens["labelUppercase"])
+
     def test_a_pin_overrides_the_color_scheme(self):
         tokens = self.resolve(extra={".config/spotlight/theme": "light\n"})
         self.assertFalse(tokens["dark"])
